@@ -89,10 +89,10 @@ export function select(name, options, value, onpick, { fonts, extra } = {}) {
 
 // ---- dialogs
 export function dialog(title, body, { cls = '', head, onclose } = {}) {
-  const d = h('dialog', { class: cls, 'aria-label': title }), close = () => d.close();
+  const d = h('dialog', { class: cls, 'aria-label': title, tabIndex: -1 }), close = () => d.close();
   d.append(h('header', null, h('h1', null, title), head, iconButton('x', 'Fermer', close)), h('.body', null, body)); document.body.append(d);
   d.addEventListener('close', () => { closeMenu(); d.remove(); onclose?.(); }); d.addEventListener('pointerdown', (e) => { if (e.target === d) close(); });
-  d.showModal(); d.close_ = close; return d;
+  d.showModal(); d.focus(); return d;
 }
 export const ask = (title, text, yes, act, { danger } = {}) => { const d = dialog(title, h('', null, h('p', null, text), h('.row.end', null, button('annuler', () => d.close()), button(yes, () => { d.close(); act(); }, { cls: danger ? 'red' : 'line' }))), { cls: 'small' }); };
 export function prompt(title, value, yes, act, { max = 60 } = {}) {

@@ -18,7 +18,7 @@ canvas, svg { display: block; flex: none; }
 h1, h2, h3, p, dl, dd { margin: 0; }
 h1, h2 { font: 400 21px/1.1 var(--title); }
 a { color: inherit; text-decoration: none; }
-:focus { outline: none; }
+:focus, dialog:focus-visible { outline: none; }
 :focus-visible { outline: 1.5px solid var(--pink); outline-offset: 1px; }
 ::selection { background: var(--red); color: #fff; }
 * { scrollbar-width: thin; scrollbar-color: rgba(239, 231, 224, .22) transparent; }
@@ -48,7 +48,7 @@ body[data-view=wait] #top { visibility: hidden; }
 .b.line, .line { box-shadow: inset 0 0 0 1px var(--line); }
 .b.red { box-shadow: inset 0 0 0 1px var(--red); padding: 0 16px; }
 .b.wide { width: 100%; min-height: 46px; font-size: 17px; }
-.b.wide svg, .rec { color: #e02a32; }
+.b.wide svg, .ib.rec { color: #e02a32; }
 .ib { display: grid; place-items: center; width: 36px; height: 36px; flex: none; color: var(--soft); }
 .ib.on { color: var(--pink); }
 .rec.on { animation: beat 1s steps(2) infinite; }
@@ -100,7 +100,7 @@ body[data-view=wait] #top { visibility: hidden; }
 .menu { position: fixed; z-index: 30; min-width: 190px; max-width: calc(100vw - 16px); overflow: auto; padding: 6px; background: var(--box); box-shadow: 0 0 0 1px rgba(239, 231, 224, .22), 0 18px 60px rgba(0, 0, 0, .6); }
 .menu > button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 6px 10px; line-height: 1.25; }
 .menu > button span { flex: 1; }
-.menu small { max-width: 170px; text-align: right; color: var(--soft); font-size: 13.5px; }
+.menu small { max-width: 230px; text-align: right; color: var(--soft); font-size: 13.5px; }
 .menu > button:is(:hover, :focus-visible) { background: var(--veil); outline: none; }
 .menu > .on { box-shadow: inset 2px 0 var(--red); }
 .menu > p { padding: 8px 10px 4px; color: var(--soft); font-size: 14px; }
@@ -286,7 +286,6 @@ dialog.small .body > div, dialog.small form { display: grid; gap: 18px; }
 /* ---------- the sound and the scenes ---------- */
 .transport { display: flex; align-items: center; gap: 6px; height: 50px; padding: 0 16px; }
 .transport > .ib:first-child { margin-left: -9px; color: var(--ink); }
-.transport .rec { color: var(--red); }
 .time { min-width: 52px; font-size: 16px; font-variant-numeric: tabular-nums; }
 .source { display: flex; align-items: center; gap: 9px; height: 36px; padding: 0 12px; margin-right: 12px; min-width: 0; }
 .source.warn { box-shadow: inset 0 0 0 1px var(--red); }
@@ -348,7 +347,7 @@ body.still #live { opacity: 0; pointer-events: none; }
   .project { font: 400 21px/1 var(--title); height: 44px; } .project span { max-width: 38vw; line-height: 1.3; }
   #top .ib { width: 44px; height: 44px; } #top .now .ib:last-child { display: none; } #top .b.red { min-height: 40px; padding: 0 12px; } #top .b.red svg { display: none; }
   body[data-view=atelier] #atelier { inset: 52px 0 0; display: flex; flex-direction: column; padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
-  #stage { flex: none; height: min(46dvh, calc(100vw / var(--shape, 1.778) + 36px)); padding: 0; }
+  #stage { order: -1; flex: none; height: min(46dvh, calc(100vw / var(--shape, 1.778) + 36px)); padding: 0; }
   #under { height: 36px; padding: 0 8px; }
   #layers, #panel, #sound { display: none; flex: 1; min-height: 0; border: 0; border-top: 1px solid var(--red); background: #0f0c0d; overflow: hidden auto; padding: 14px 16px 12px; }
   body[data-tab=calques] #layers, body[data-tab=réglages] #panel { display: flex; }
@@ -361,7 +360,7 @@ body.still #live { opacity: 0; pointer-events: none; }
   .b, .sw, .sel, .menu > button { min-height: 42px; } .seg button { min-height: 40px; }
   .lrow { height: 52px; } .fxrow { height: 44px; } .lrow .ib, .fxrow .ib { width: 42px; height: 42px; } .lrow .more, .fxrow .more { width: 36px; margin-right: -8px; opacity: 1; }
   #layers > header .ib, .tools .ib { width: 42px; height: 42px; }
-  .scroll { gap: 10px; overflow: visible; } #panel { overflow: hidden auto; }
+  .scroll { flex: none; gap: 10px; overflow: visible; } #panel { overflow: hidden auto; }
   .plug { min-width: 40px; height: 32px; } .corde .top { height: 32px; } .val { height: 32px; } .track { height: 30px; } .track svg { margin-top: 5px; } .corde .t { height: 32px; font-size: 16px; }
   .chip, .cols .ib { width: 34px; height: 34px; } .hd::after, .rot::after { inset: -16px; }
   .transport { flex-wrap: wrap; height: auto; padding: 0 0 12px; gap: 8px; } .source { flex: 1 1 100%; order: -1; height: 46px; margin: 0; } .source .src { flex: 1; text-align: left; max-width: none; } .transport .gap { display: none; }

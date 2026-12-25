@@ -120,13 +120,14 @@ function wirePanel(o, d) {
   spec.addEventListener('pointerdown', (e) => { from = at(e); spec.setPointerCapture(e.pointerId); }); spec.addEventListener('pointermove', (e) => { if (from === null) return; const b = at(e); if (Math.abs(b - from) < 1.5) return; if (w.src !== 'mine') { put(() => { Object.assign(w, wire('mine', w.to), { gain: w.gain }); }); band(from, b); from = null; render(); return; } band(from, b); }); spec.addEventListener('pointerup', () => { from = null; });
   heard = { w, key: o.id + '.' + d.k, spec, trace, past: new Float32Array(264) };
   const num = (k, n, min, max, dd, u, c = 1) => corde({ def: { k, n, min, max, d: dd, u, c }, get: () => w[k], set: (v) => put(() => { w[k] = v; }), half: true });
-  const two = (a, b) => h('.two', null, a, b), hits = w.mode === 'hit', what = src.name;
-  const counts = w.src === 'beat' ? [[1, 'chaque temps'], [2, '2 temps'], [4, 'chaque mesure'], [8, '2 mesures'], [16, '4 mesures'], [32, '8 mesures']] : [[1, `chaque ${what}`], [2, `2 ${what}s`], [3, `3 ${what}s`], [4, `4 ${what}s`], [8, `8 ${what}s`], [16, `16 ${what}s`]].map(([k, t]) => [k, w.src === 'air' || w.src === 'voice' ? (k === 1 ? 'chaque coup' : `${k} coups`) : t.replace('hasards', 'temps').replace('chaque hasard', 'chaque temps')]);
+  const two = (a, b) => h('.two', null, a, b), hits = w.mode === 'hit';
+  const one = { kick: 'kick', clap: 'clap', drop: 'drop', chance: 'temps' }[w.src] || 'coup', many = one === 'temps' ? one : one + 's';
+  const counts = w.src === 'beat' ? [[1, 'à chaque temps'], [2, 'tous les 2 temps'], [4, 'à chaque mesure'], [8, 'toutes les 2 mesures'], [16, 'toutes les 4 mesures'], [32, 'toutes les 8 mesures']] : [1, 2, 3, 4, 8, 16].map((n) => [n, n === 1 ? `à chaque ${one}` : `tous les ${n} ${many}`]);
   const base = corde({ def: { ...d, n: 'de' }, get: () => o.p[d.k], set: (v) => put(() => { o.p[d.k] = v; }), half: true }), to = corde({ def: { ...d, n: 'à' }, get: () => w.to, set: (v) => put(() => { w.to = v; }), half: true });
   return [h('header.wh', null, iconButton('back', 'Revenir aux réglages', closeWire), h('h2', null, `${d.n} suit ${src.say}`)),
     h('.scroll', null, spec, segments(Object.entries(SRC).map(([k, v]) => [k, v.name]), w.src, (k) => put(() => { const n = wire(k, w.to, { gain: w.gain }); Object.keys(w).forEach((x) => delete w[x]); Object.assign(w, n); }, true), { cols: 3, label: 'Ce qu’il suit' }),
       !src.only && segments([['hit', 'à chaque coup'], ['flow', 'en continu']], w.mode, (m) => put(() => { w.mode = m; if (m === 'flow' && w.up < 20) w.up = 30; if (m === 'hit' && w.up > 20 && w.src !== 'chance') w.up = 6; }, true), { label: 'Comment' }),
-      w.src === 'slow' ? select('un aller-retour en', [[.25, 'un temps'], [.5, '2 temps'], [1, 'une mesure'], [2, '2 mesures'], [4, '4 mesures'], [8, '8 mesures'], [16, '16 mesures'], [32, '32 mesures']], w.bars, (v) => put(() => { w.bars = v; })) : w.src === 'mouse' ? select('la souris', [['x', 'de gauche à droite'], ['y', 'de bas en haut']], w.axis || 'x', (v) => put(() => { w.axis = v; })) : (hits || ['beat', 'chance'].includes(w.src)) && select(w.src === 'beat' ? 'à' : 'tous les', counts, w.every, (v) => put(() => { w.every = v; })),
+      w.src === 'slow' ? select('un aller-retour en', [[.25, 'un temps'], [.5, '2 temps'], [1, 'une mesure'], [2, '2 mesures'], [4, '4 mesures'], [8, '8 mesures'], [16, '16 mesures'], [32, '32 mesures']], w.bars, (v) => put(() => { w.bars = v; })) : w.src === 'mouse' ? select('la souris', [['x', 'de gauche à droite'], ['y', 'de bas en haut']], w.axis || 'x', (v) => put(() => { w.axis = v; })) : (hits || ['beat', 'chance'].includes(w.src)) && select('quand', counts, w.every, (v) => put(() => { w.every = v; })),
       two(base, to), !src.only && w.src !== 'chance' && two(num('gain', 'force', 0, 2, 1, '%'), num('gate', 'seuil', 0, .95, .1, '%')), !src.only && two(num('up', 'montée', 1, 2000, 6, 'ms', 3), w.src !== 'chance' || !hits ? num('down', 'retombée', 10, 8000, 220, 'ms', 3) : null), trace),
     h('footer', null, button('débrancher', () => { edit(() => { delete o.w[d.k]; S.wire = null; }); emit('wire'); }), button('c’est bon', closeWire, { cls: 'line' }))];
 }
@@ -151,4 +152,5 @@ export function tick() {
   const y = trace.getContext('2d'); y.clearRect(0, 0, W, 84); y.strokeStyle = 'rgba(239,231,224,.22)'; y.lineWidth = 2; y.beginPath(); y.moveTo(0, 80); y.lineTo(W, 80); y.stroke(); y.strokeStyle = '#ff7a70'; y.lineWidth = 3; y.lineJoin = 'round'; y.beginPath(); for (let i = 0; i < 264; i++) y.lineTo(i * 2, 80 - past[i] * 72); y.stroke();
 }
 export const redraw = () => strings.forEach((c) => c.draw());
+new ResizeObserver(redraw).observe(box);
 for (const e of ['project', 'edit', 'select', 'scene', 'tool']) on(e, render);

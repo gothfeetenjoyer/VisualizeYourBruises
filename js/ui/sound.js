@@ -25,7 +25,7 @@ export function openSources(anchor) {
   const now = ear.src, item = (k, ic, act = () => open(k)) => ({ text: SOURCES[k].name, hint: SOURCES[k].help, icon: ic, on: now === k, do: act });
   const devices = now === 'usb' && ear.devices.length > 1 ? ['-', { title: 'l’entrée écoutée' }, ...ear.devices.map((d) => ({ text: d.label.replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)/i, '') || 'entrée audio', on: d.deviceId === ear.device, do: () => open('usb', d.deviceId) }))] : [];
   const loud = now === 'file' || now === 'demo' ? ['-', { el: h('.pad', null, corde({ def: { k: 'v', n: 'volume', min: 0, max: 1, d: .8, u: '%', c: 2 }, get: () => ear.volume ?? .8, set: (v) => ear.setVolume(v) })) }] : now === 'usb' || now === 'tab' ? ['-', { el: h('.pad', { title: 'Utile si le public n’écoute que l’onglet partagé. Sinon tu l’entendrais deux fois.' }, toggle('faire sortir le son par cette page', ear.monitor, (v) => ear.setMonitor(v))) }] : [];
-  menu(anchor, [item('usb', 'usb'), item('tab', 'wave'), item('file', 'folder', async () => { const [f] = await pickFiles('audio/*'); if (f) open('file', f); }), item('demo', 'play'), item('mime', 'eye'), ...devices, ...loud], { width: 330 });
+  menu(anchor, [item('usb', 'usb'), item('tab', 'wave'), item('file', 'folder', async () => { const [f] = await pickFiles('audio/*'); if (f) open('file', f); }), item('demo', 'play'), item('mime', 'eye'), ...devices, ...loud], { width: 390 });
 }
 
 // ---- the scenes

@@ -52,4 +52,6 @@ export function addEffect(first = tab) {
     if (!cells.children.length) cells.append(h('p.empty', null, tab === 'mine' && !find ? 'Règle un effet, puis touche « garder ce look » : il t’attend ici pour tous tes projets.' : 'Rien de ce nom.')); thumbs.clear();
   }
   const d = dialog('ajouter un effet', [h('.bar', null, tabs, mode), cells], { cls: 'wide', head: h('label.search', null, icon('search'), search), onclose: () => thumbs.clear() }); show();
+  // writing anywhere in the window looks for an effect
+  d.addEventListener('keydown', (e) => { if (e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey && !e.altKey && document.activeElement !== search) search.focus(); });
 }

@@ -26,7 +26,7 @@ const list = {
     show('mandala', BLACK, pic('clown', 'clown', { p: { taille: 1.6 }, fx: [fx('kaleido', { branches: 8 }), fx('teinte', { tourne: 0, vitesse: .1 })] })),
   ]),
   chat: () => project('miaou', [
-    show('miaou', '#ffd9e6', motif('degrade'), pic('chat', 'ronde', { repeat: 1, move: 4, p: { taille: .52, rn: 9, rv: .35, rc: false } }), pic('chat', 'chat', { p: { taille: .66, y: .12 }, w: { taille: wire('kick', .74) }, move: 1, fx: [fx('echo', { copies: 3 })] }), word('miaou', 'Bagel Fat One', ['#ff78a0'], { p: { taille: .62, y: -.74, contour: 16, danse: .4 }, w: { danse: wire('bass', 1), taille: wire('kick', .72) }, next: ['prrr', 'ksss', 'mrrraou'] })),
+    show('miaou', '#ffd9e6', motif('degrade'), pic('chat', 'ronde', { repeat: 1, move: 4, p: { taille: .52, rn: 9, rv: .35, rc: false } }), pic('chat', 'chat', { p: { taille: .66, y: .12 }, w: { taille: wire('kick', .74) }, move: 1, fx: [fx('echo', { copies: 3, genre: 0 })] }), word('miaou', 'Bagel Fat One', ['#ff78a0'], { p: { taille: .62, y: -.74, contour: 16, danse: .4 }, w: { danse: wire('bass', 1), taille: wire('kick', .72) }, next: ['prrr', 'ksss', 'mrrraou'] })),
     show('pluie', '#8fd0ff', motif('rayons', { p: { n: 14 } }), pic('chat', 'pluie de chats', { repeat: 3, move: 6, p: { taille: 1.1, rn: 18, rv: 1, rd: true } })),
     show('bulles', '#1c1747', motif('bulles', { p: { forme: 2 } }), pic('chat', 'chat', { p: { taille: .8 }, move: 5, w: { taille: wire('kick', .95) } }), all(fx('kaleido', { branches: 6, zoom: 1.1 }))),
   ]),
