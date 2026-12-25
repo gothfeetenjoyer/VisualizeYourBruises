@@ -1,5 +1,5 @@
 // The 42 effects. Each one: its settings, what the sound moves when it is added, and its shader, fx(v) -> colour.
-// Lengths in 'px' are those of a picture 1080 high: an effect looks the same at every quality.
+// Lengths in 'px' are those of a picture whose short side is 1080: an effect looks the same at every quality.
 // bright, dark: what it starts with instead on a bright or a dark picture.
 import { wire } from '../audio/wires.js';
 
@@ -12,6 +12,8 @@ const xy = [num('x', 'gauche, droite', -1, 1, 0, '%'), num('y', 'haut, bas', -1,
 
 export const FAMILIES = ['couleur', 'matière', 'déformer', 'lumière', 'mouvement', 'suivi'];
 export const EFFECTS = {};
+// a setting that may move this much a second at most, so that nothing flashes faster than three times a second
+const slowly = (k, max) => (V, m, dt) => { const was = m[k] ?? V[k]; V[k] = m[k] = was + Math.max(-max * dt, Math.min(max * dt, V[k] - was)); };
 const add = (fam, id, name, p, w, glsl, more = {}) => { EFFECTS[id] = { id, name, fam, p, w, glsl, ...more }; };
 
 /* ---------- couleur ---------- */
@@ -26,7 +28,7 @@ add('couleur', 'encres', 'deux encres', [num('decalage', 'décalage', 0, 40, 7, 
     float x = smoothstep(.62, .12, (L(a.rgb) - .5) * p_contraste + .5), y = smoothstep(.98, .3, (L(b.rgb) - .5) * p_contraste + .5); x = mix(x, step(h21(q) * .96 + .02, x), p_grain); y = mix(y, step(h21(q + 71.) * .96 + .02, y), p_grain);
     return pm(cols[2] * mix(vec3(1), cols[1], y) * mix(vec3(1), cols[0], x), max(a.a, b.a)); }`);
 add('couleur', 'negatif', 'négatif', [num('force', 'force', 0, 1, 1, '%'), num('seuil', 'seulement au-dessus de', 0, 1, 0, '%')], { force: wire('drop', 0) },
-  `vec4 fx(vec2 v){ vec4 c = un(texture(t, v)); return pm(mix(c.rgb, 1. - c.rgb, p_force * smoothstep(p_seuil - .04, p_seuil + .04, L(c.rgb) + .05)), c.a); }`);
+  `vec4 fx(vec2 v){ vec4 c = un(texture(t, v)); return pm(mix(c.rgb, 1. - c.rgb, p_force * smoothstep(p_seuil - .04, p_seuil + .04, L(c.rgb) + .05)), c.a); }`, { flash: slowly('force', 6) });
 add('couleur', 'seuil', 'seuil', [num('niveau', 'niveau', 0, 1, .5, '%'), num('doux', 'douceur', 0, .5, .03, '%'), num('grain', 'grain', 0, 1, .15, '%'), flag('vide', 'sombre transparent'), cols(['#0d0a0b', '#efe8e0'])], { niveau: wire('kick', .34) },
   `vec4 fx(vec2 v){ vec4 c = un(texture(t, v)); float n = (h21(floor(v * R / (1.6 * px)) + floor(T * 12.)) - .5) * p_grain; float m = smoothstep(p_niveau - p_doux - .006, p_niveau + p_doux + .006, L(c.rgb) + n); return p_vide > .5 ? pm(cols[1], c.a * m) : pm(mix(cols[0], cols[1], m), c.a); }`);
 add('couleur', 'chaleur', 'chaleur', [num('glisse', 'glisse', -.6, .6, 0, '%'), num('contraste', 'contraste', .3, 3, 1.1, 'x'), num('ondes', 'ondes', 0, 1, .15, '%')], { glisse: wire('bass', .22) },
@@ -131,8 +133,10 @@ add('lumière', 'aberration', 'aberration', [num('decalage', 'décalage', 0, 120
   `vec4 fx(vec2 v){ vec2 d = p_genre < .5 ? vec2(cos(radians(p_angle)), sin(radians(p_angle))) * p_decalage / R : (v - .5) * p_decalage / R.y * 3.; vec4 r = M(v - d), g = M(v), b = M(v + d); vec4 h = vec4(r.r, g.g, b.b, max(g.a, max(r.a, b.a))); if (p_etale < .02) return h; vec3 s = vec3(0), w = vec3(0); float a = 0.;
     for (int i = 0; i < 9; i++) { float x = float(i) / 8.; vec3 k = vec3(max(0., 1. - x * 1.7), max(0., 1. - abs(x - .5) * 2.6), max(0., x * 1.7 - .7)); vec4 c = M(v + d * (x * 2. - 1.) * 1.25); s += c.rgb * k; w += k; a = max(a, c.a); } return mix(h, vec4(s / w, a), p_etale); }`);
 add('lumière', 'fuite', 'fuite', [num('force', 'force', 0, 1, .6, '%'), num('etendue', 'étendue', 4, 160, 42, 'px', 1.4), pick('quoi', 'sort', ['des sombres', 'des clairs']), num('nuage', 'par endroits', 0, 1, .6, '%'), num('vitesse', 'vitesse', 0, 3, .3, 'x'), cols(['#8e1220', '#e39a98'])], { force: wire('bass', 1) },
-  { key: `vec4 fx(vec2 v){ vec4 c = un(texture(t, v)); float l = L(c.rgb); if (p_quoi < .5) l = 1. - l; float n = fbm(v * vec2(A, 1.) * 3. + vec2(ph * .08, -ph * .05) + seed); float m = smoothstep(.42, .8, l) * c.a * smoothstep(mix(-.2, .46, p_nuage), mix(.3, .64, p_nuage), n); return vec4(m); }`,
-    main: `uniform sampler2D g, h; vec4 fx(vec2 v){ vec4 c = texture(t, v); vec4 u = un(c); float wide = texture(g, v).r, a = clamp(wide * 2.4 * p_force * (1. - smoothstep(.55, 1., wide)), 0., 1.), b = clamp((texture(h, v).r * 2.6 - .3) * p_force * 1.5 * (1. - smoothstep(.45, .85, wide)), 0., 1.); vec3 r = mix(u.rgb, mix(cols[1], cols[1] * u.rgb * 1.6, .35), a * .9); r = mix(r, cols[0], b); return pm(r, max(c.a, max(a, b))); }` },
+  { key: `vec4 fx(vec2 v){ vec4 c = un(texture(t, v)); float l = L(c.rgb); if (p_quoi < .5) l = 1. - l; return vec4(smoothstep(.42, .8, l) * c.a); }`,
+    main: `uniform sampler2D g, h; vec4 fx(vec2 v){ vec4 c = texture(t, v), u = un(c); float n = fbm(v * vec2(A, 1.) * 3. + vec2(ph * .08, -ph * .05) + seed), here = smoothstep(mix(-.2, .46, p_nuage), mix(.3, .64, p_nuage), n), deep = smoothstep(.6, .76, n) * p_nuage;
+    float wide = texture(g, v).r, near = texture(h, v).r, open = 1. - smoothstep(.55, 1., wide), edge = smoothstep(.15, .95, 4. * near * (1. - near)); float a = clamp(wide * 2.4 * open * here * p_force * (1. - .9 * smoothstep(.35, .85, near)), 0., 1.), b = clamp((edge * here * .9 + deep * smoothstep(.25, .75, near) * open * 1.4) * p_force * 1.3, 0., 1.);
+    vec3 r = mix(u.rgb, mix(cols[1], cols[1] * u.rgb * 1.6, .35), a * .9); r = mix(r, cols[0], b); return pm(r, max(c.a, max(a, b))); }` },
   { run(x) { const k = x.take(x.w / 2, x.h / 2); if (!x.pass('key', k)) { x.give(k); return false; } const g = x.blur(k, x.V.etendue / 2), h = x.blur(k, x.V.etendue / 7), ok = x.pass('main', x.out, { g, h }); x.give(k, g, h); return ok; }, dark: { quoi: 1 } });
 add('lumière', 'fumee', 'fumée', [num('force', 'quantité', 0, 1, .5, '%'), num('monte', 'monte', -2, 2, .6, 'x'), num('tourne', 'tourbillons', 0, 2, 1, 'x'), num('duree', 'durée', 0, 1, .7, '%'), pick('quoi', 'sort', ['des clairs', 'des sombres', 'de partout'])], { force: wire('kick', 1), tourne: wire('bass', 1.6) },
   { flow: `uniform sampler2D s; uniform vec2 S;
@@ -140,8 +144,8 @@ add('lumière', 'fumee', 'fumée', [num('force', 'quantité', 0, 1, .5, '%'), nu
     vec4 c = texture(t, v); float l = L(un(c).rgb), k = p_quoi < .5 ? smoothstep(.2, .7, l) : p_quoi < 1.5 ? smoothstep(.6, .15, l) : 1.; k *= c.a * smoothstep(.42, .68, fbm(q * 5. + vec2(0., -T * .5))); float e = clamp(k * p_force * dt * 9., 0., 1.); vec4 n = vec4(un(c).rgb, 1.) * e; return n + p * (1. - e) * exp(-dt * mix(4., .28, p_duree)); }`,
     main: `uniform sampler2D s; vec4 fx(vec2 v){ vec4 c = texture(t, v), k = texture(s, v); k = clamp(k * 1.7, 0., 1.); vec3 r = c.rgb * (1. - k.a * .55) + k.rgb * (p_quoi < 1.5 && p_quoi > .5 ? vec3(.8) : 1. - c.rgb * .5); return vec4(min(r, 1.), max(c.a, k.a)); }` },
   { run(x) { const W = x.w / 2, H = x.h / 2, [a, b] = x.swap('s', W, H, true); return x.pass('flow', b, { s: a }) && x.pass('main', x.out, { s: b }); }, bright: { quoi: 1 } });
-add('lumière', 'strobe', 'strobe', [num('force', 'force', 0, 1, .25, '%'), num('vitesse', 'éclairs par seconde', 1, 10, 6, ''), pick('genre', 'vers', ['le noir', 'le blanc', 'le négatif']), num('ouvert', 'durée allumée', .1, .9, .5, '%')], { force: wire('drop', 1) },
-  `vec4 fx(vec2 v){ vec4 c = texture(t, v); float k = p_force * step(p_ouvert, fract(ph)); if (p_genre < .5) return vec4(c.rgb * (1. - k), c.a); if (p_genre < 1.5) return vec4(mix(c.rgb, vec3(c.a), k), c.a); return vec4(mix(c.rgb, c.a - c.rgb, k), c.a); }`, { warn: 'Les éclairs peuvent gêner des personnes épileptiques.' });
+add('lumière', 'strobe', 'strobe', [num('force', 'force', 0, 1, .25, '%'), num('vitesse', 'éclairs par seconde', 1, 10, 3, ''), pick('genre', 'vers', ['le noir', 'le blanc', 'le négatif']), num('ouvert', 'durée allumée', .1, .9, .5, '%')], { force: wire('drop', 1) },
+  `vec4 fx(vec2 v){ vec4 c = texture(t, v); float k = p_force * step(p_ouvert, fract(ph)); if (p_genre < .5) return vec4(c.rgb * (1. - k), c.a); if (p_genre < 1.5) return vec4(mix(c.rgb, vec3(c.a), k), c.a); return vec4(mix(c.rgb, c.a - c.rgb, k), c.a); }`, { warn: 'Les éclairs peuvent déclencher une crise d’épilepsie. Ils sont limités à trois par seconde tant que « flashs doux » est allumé.', flash: (V) => { V.vitesse = Math.min(V.vitesse, 3); } });
 
 /* ---------- mouvement ---------- */
 add('mouvement', 'trainees', 'traînées', [num('duree', 'durée', 0, 1, .6, '%'), num('zoom', 'zoom', .9, 1.12, 1.004, 'x3'), num('dx', 'glisse de côté', -40, 40, 0, 'px'), num('dy', 'glisse vers le haut', -40, 40, 3, 'px'), num('tourne', 'tourne', -12, 12, 0, '°'), num('teinte', 'change de couleur', 0, 1, 0, '%'), pick('genre', 'laisse', ['les clairs', 'les sombres', 'tout'])], { zoom: wire('kick', 1.024) },

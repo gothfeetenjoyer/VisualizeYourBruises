@@ -14,14 +14,17 @@ const declare = (defs) => defs.filter((d) => ['num', 'pick', 'flag'].includes(d.
 
 // one place to draw into, with what its effects remember; big for the screen, small for the thumbnails
 export class View {
-  constructor(w, h, boost = 1) { this.w = w; this.h = h; this.boost = boost; this.mem = new Map(); this.n = 0; }
-  get px() { return this.h / 1080 * this.boost; }
+  constructor(w, h, boost = 1) { this.w = w; this.h = h; this.boost = boost; this.mem = new Map(); this.n = 0; this.t = null; this.dt = 0; }
+  get px() { return Math.min(this.w, this.h) / 1080 * this.boost; }
+  size(w, h) { this.w = w; this.h = h; }
+  // the time since this view was last drawn: a thumbnail drawn ten times a second runs at the same speed
+  step(t) { this.dt = this.t === null ? 1 / 60 : Math.min(.1, Math.max(0, t - this.t)); this.t = t; this.n++; }
 }
 
 export class Engine {
   // media: { get(id) -> { id, w, h, source, moving, stamp } or null }
-  constructor(canvas, wires, media) { this.canvas = canvas; this.wires = wires; this.media = media; this.tex = new Map(); this.src = new Map(); this.stats = { fx: 0 }; this.t = 0; this.dt = 0; this.sig = { beat: 0, hits: [], lv: [0, 0, 0, 0, 0] }; this.spectrum = new Float32Array(64); this.seq = new Map(); this.start(); }
-  start() { this.G = new GL(this.canvas); this.lines = new Lines(this.G); this.tex.clear(); this.src.clear(); }
+  constructor(canvas, wires, media) { this.canvas = canvas; this.wires = wires; this.media = media; this.tex = new Map(); this.src = new Map(); this.stats = { fx: 0 }; this.t = 0; this.dt = 0; this.sig = { beat: 0, hits: [], lv: [0, 0, 0, 0, 0] }; this.spectrum = new Float32Array(64); this.seq = new Map(); this.calm = true; this.still = null; this.stand = null; this.instead = new Map(); this.start(); }
+  start() { this.G = new GL(this.canvas); this.lines = new Lines(this.G); this.tex.clear(); this.src.clear(); this.still = null; }
   get lost() { return this.G.gl.isContextLost(); }
 
   // ---- shaders by effect, made the first time they are needed
@@ -48,11 +51,12 @@ export class Engine {
   effect(view, f, src) {
     const def = EFFECTS[f.type]; if (!def || !this.ready(def)) return src;
     const { G } = this, m = this.mem(view, f.id), V = this.values(view, f.id, def.p, f.p, f.w), out = G.take(view.w, view.h);
-    m.ph += this.dt * (V.vitesse ?? 0); if (m.ph > 6000) m.ph -= 6000; this.stats.fx++;
-    const base = this.uniforms(view, def.p, V, { t: src, R: [view.w, view.h], px: view.px, T: this.t % 3600, ph: m.ph, seed: m.seed, dt: this.dt, zone: f.zone, mel: f.mel });
+    if (this.calm && def.flash) def.flash(V, m, view.dt);
+    m.ph += view.dt * (V.vitesse ?? 0); if (m.ph > 6000) m.ph -= 6000; this.stats.fx++;
+    const base = this.uniforms(view, def.p, V, { t: src, R: [view.w, view.h], px: view.px, T: this.t % 3600, ph: m.ph, seed: m.seed, dt: view.dt, zone: f.zone, mel: f.mel });
     const keep = (k, w, h, float) => { w = Math.max(2, Math.round(w)); h = Math.max(2, Math.round(h)); float = !!float && G.float; let t = m.T.get(k); if (!t || t.w !== w || t.h !== h || t.float !== float) { G.drop(t); m.T.set(k, t = G.target(w, h, float)); } return t; };
     const x = {
-      V, w: view.w, h: view.h, px: view.px, src, out, inst: m, dt: this.dt, T: this.t, ph: m.ph, seed: m.seed,
+      V, w: view.w, h: view.h, px: view.px, src, out, inst: m, dt: view.dt, T: this.t, ph: m.ph, seed: m.seed,
       pass: (name, dst, u = {}) => { const q = G.program(this.code(def, name)); if (!q) return false; G.draw(q, dst, { ...base, R: [dst.w, dst.h], ...(dst === out ? {} : { R: [view.w, view.h] }), ...u }); return true; },
       blur: (s, r) => this.blur(s, r * view.px), copy: (a, b) => this.copy(a, b), take: (w, h, fl) => G.take(w, h, fl), give: (...l) => l.forEach((t) => G.give(t)), keep,
       swap: (k, w, h, fl) => { m[k] ^= 1; return [keep(k + (m[k] ^ 1), w, h, fl), keep(k + m[k], w, h, fl)]; }, now: (k) => m.T.get(k + m[k]),
@@ -61,7 +65,7 @@ export class Engine {
     let ok = false; try { ok = def.run ? def.run(x) : x.pass('main', out); } catch (e) { if (!m.told) { m.told = true; console.error('effet', f.type, e); } }
     if (!ok) { G.give(out); return src; }
     if (def.track) {
-      const k = m.track ??= new Tracker(this); k.look(src, view.w / view.h); k.step(V, this.dt); if (m.said !== V.mots) { m.said = V.mots; m.words = (V.mots || '').split(/[,\n]/).map((z) => z.trim()).filter(Boolean); }
+      const k = m.track ??= new Tracker(this); k.look(src, view.w / view.h); k.step(V, view.dt); if (m.said !== V.mots) { m.said = V.mots; m.words = (V.mots || '').split(/[,\n]/).map((z) => z.trim()).filter(Boolean); }
       if (f.mel > .02) { k.draw(this.lines, V, def, view.px, view.w, view.h, m.words || []); this.lines.flush(out); }
     }
     return out;
@@ -75,8 +79,9 @@ export class Engine {
     if (!old) { gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); if (mips && G.aniso) gl.texParameterf(gl.TEXTURE_2D, G.aniso.TEXTURE_MAX_ANISOTROPY_EXT, 4); }
     if (mips) gl.generateMipmap(gl.TEXTURE_2D); return t;
   }
+  // stand: a layer drawn in place of the one with its id while a tool works on it; instead: a picture being painted, for another
   picture(id) {
-    const s = id && this.media.get(id); if (!s?.source) return null; let t = this.tex.get(id);
+    id = this.instead.get(id) || id; const s = id && this.media.get(id); if (!s?.source) return null; let t = this.tex.get(id);
     if (!t) this.tex.set(id, t = { tex: null, stamp: null }); t.used = this.frames;
     if (t.stamp !== s.stamp || !t.tex) { try { t.tex = this.upload(s.source, t.tex, !s.moving); t.stamp = s.stamp; } catch (e) { if (!t.told) { t.told = true; console.warn('image', id, e); } return t.tex ? { ...s, tex: t.tex } : null; } }
     return { w: s.w, h: s.h, tex: t.tex };
@@ -96,10 +101,10 @@ export class Engine {
   sizeOf(l, A) {
     if (l.type === 'word') { const a = letters(this.wordOf(l) || ' ', l.font), k = Math.min(.3, .86 * A / a.wide, .86 / a.high); return { w: a.wide * k, h: a.high * k * .92, k, a }; }
     if (l.type === 'motif' || l.type === 'all') return { w: A, h: 1 };
-    const L = this.mediaOf(l), s = this.media.get(L[this.turn(l, L.length)]); if (!s) return { w: A, h: 1, id: null }; const r = s.w / s.h, h = Math.min(1, A / r); return { w: h * r, h, id: s.id };
+    const L = this.mediaOf(l), s = this.media.get(L[this.turn(l, L.length)]); if (!s) return { w: A, h: 1, id: null }; const c = l.crop || [0, 0, 1, 1], r = s.w * (c[2] - c[0]) / (s.h * (c[3] - c[1])), h = Math.min(1, A / r); return { w: h * r, h, id: s.id };
   }
-  // where the main copy is, for the frame drawn around it: centre, size (in heights), rotation
-  boxOf(l, A) { const z = this.sizeOf(l, A), p = l.p, k = this.wires.value(l.id, 'taille', p.taille, l.w?.taille); return { x: p.x * A / 2, y: p.y / 2, w: z.w * p.taille, h: z.h * p.taille, r: p.rot, k: k / p.taille }; }
+  // where it rests, for the frame drawn around it: centre and size in heights of the picture, rotation in degrees
+  boxOf(l, A) { const z = this.sizeOf(l, A), p = l.p; return { x: p.x * A / 2, y: p.y / 2, w: z.w * p.taille, h: z.h * p.taille, r: p.rot }; }
 
   // the copies of a layer with the way it moves: { x, y, s, sx, sy, r, a }
   copies(l, V, z, A) {
@@ -117,7 +122,7 @@ export class Engine {
       else if (mv === 9) { y += kick * .13 * f; sy *= 1 + kick * .1 * f; sx *= 1 - kick * .06 * f; }
       out.push({ x, y, sx, sy, r, i });
     };
-    const x = V.x * A / 2, y = V.y / 2, s = V.taille, r = -V.rot, go = this.mem(this.view, l.id); go.go = (go.go || 0) + this.dt * V.rv; const g = go.go;
+    const x = V.x * A / 2, y = V.y / 2, s = V.taille, r = -V.rot, go = this.mem(this.view, l.id); go.go = (go.go || 0) + this.view.dt * V.rv; const g = go.go;
     if (l.repeat === 0) put(x, y, s, r, 0);
     else if (l.repeat === 1) { for (let i = 0; i < n; i++) { const a = TAU * (i / n) + g * .5; put(x + Math.cos(a) * A * .4 * V.re, y + Math.sin(a) * .39 * V.re, s * .42, V.rd ? r + a / rad - 90 : r, i); } if (V.rc) put(x, y, s, r, 0); }
     else if (l.repeat === 2) { const c = s * .4, W = Math.max(.03, z.w * c * (1 + (V.re - 1) * .8) + .02), Hh = Math.max(.03, z.h * c * (1 + (V.re - 1) * .8) + .02), nx = Math.min(12, Math.ceil(A / W / 2) + 1), ny = Math.min(9, Math.ceil(1 / Hh / 2) + 1), sh = ((g * .25) % 1 + 1) % 1; let i = 0; for (let j = -ny; j <= ny; j++) for (let k = -nx; k <= nx; k++) { const px = x + (k + (j & 1 ? .5 : 0) + (j & 1 ? sh : -sh)) * W, py = y + j * Hh; if (Math.abs(px) < A / 2 + W && Math.abs(py) < .5 + Hh && out.length < 260) put(px, py, c, r, (i++ % 7)); } }
@@ -135,7 +140,7 @@ export class Engine {
       const def = MOTIFS[l.motif], k = 'motif/' + def.id; let s = this.src.get(k);
       if (!s) this.src.set(k, s = HEAD + declare(def.p) + 'uniform vec2 at; uniform float zo, ro, op, lum, con, sat, tin;\n' + def.glsl + '\nvoid main(){ vec4 c = un(m(rot(ro) * ((v - .5) * vec2(A, 1.) - at) / zo)); vec3 a = hue((c.rgb - .5) * con + .5 + lum, tin); o = pm(mix(vec3(L(a)), a, sat), c.a) * op; }');
       const q = G.program(s); if (!q) { G.clear(out); return out; }
-      const m = this.mem(view, l.id), dv = this.wires.sig.dt === 0 ? 0 : this.dt; m.ph += dv * (V.vitesse ?? 1); const mo = this.copies({ ...l, repeat: 0 }, V, { w: A, h: 1 }, A)[0];
+      const m = this.mem(view, l.id); m.ph += view.dt * (V.vitesse ?? 1); const mo = this.copies({ ...l, repeat: 0 }, V, { w: A, h: 1 }, A)[0];
       G.draw(q, out, this.uniforms(view, def.p, V, { R: [view.w, view.h], px: view.px, T: this.t % 3600, ph: m.ph + 40, seed: m.seed, at: [mo.x, mo.y], zo: Math.max(.02, (mo.sx + mo.sy) / 2), ro: -mo.r * rad, op: V.op, lum: V.lum, con: V.con, sat: V.sat, tin: V.tin * rad, sp: this.spectrum }));
     } else {
       G.clear(out); const z = this.sizeOf(l, A), q = G.program(LAYER_F, LAYER_V, true); if (!q) return out;
@@ -152,7 +157,7 @@ export class Engine {
           const an = c.r * rad, co = Math.cos(an), si = Math.sin(an), X = x * c.sx, Y = y * c.sy; draw(place({ ...c, x: c.x + X * co - Y * si, y: c.y + X * si + Y * co, r: c.r + r }, g.w * k, g.h * k, { t, crop: g.crop, ink: C[(g.i + g.j) % C.length], inked: 1 }));
         }
       } else {
-        const s = z.id && this.picture(z.id), cut = l.cut && z.id === l.media ? this.picture(l.cut) : null; if (s) for (const c of list) draw(place(c, z.w, z.h, { t: s.tex, crop: [0, 0, 1, 1], mask: cut ? cut.tex : G.white }));
+        const s = z.id && this.picture(z.id), cut = l.cut && z.id === l.media ? this.picture(l.cut) : null; if (s) for (const c of list) draw(place(c, z.w, z.h, { t: s.tex, crop: l.crop || [0, 0, 1, 1], mask: cut ? cut.tex : G.white }));
       }
       gl.disable(gl.BLEND);
       if (V.contour > .2) { const o = G.program(OUTLINE); if (o) { const b = G.take(view.w, view.h); G.draw(o, b, { t: out, R: [view.w, view.h], w: V.contour * view.px, ink: hex(l.ink) }); G.give(out); return b; } }
@@ -160,28 +165,38 @@ export class Engine {
     return out;
   }
 
+  // a picture laid on a plain colour; both borrowed ones are given back
+  lay(view, pic, colour, to = this.G.take(view.w, view.h)) { const { G } = this, b = G.take(view.w, view.h); G.clear(b, ...hex(colour), 1); G.draw(G.program(BLEND, undefined, true), to, { t: pic, b, mode: 0, op: 1, R: [view.w, view.h] }); G.give(pic); G.give(b); return to; }
+
   // ---- a whole scene, into a borrowed picture
   scene(view, sc, A, clear = false) {
     const { G } = this; let acc = G.take(view.w, view.h); if (sc.bg && !clear) G.clear(acc, ...hex(sc.bg), 1); else G.clear(acc);
     const lay = G.program(BLEND, undefined, true);
-    for (const l of sc.layers) {
-      if (!l.on) continue; let pic;
+    for (const it of sc.layers) {
+      if (!it.on) continue; const l = this.stand?.id === it.id && view.main ? this.stand : it; let pic;
       if (l.type === 'all') { if (!l.fx.some((f) => f.on)) continue; const c = G.take(view.w, view.h); this.copy(acc, c); pic = this.chain(view, l.fx, c); const op = this.values(view, l.id, defsOf(l), l.p, l.w).op, to = G.take(view.w, view.h); if (op > .998 && !l.blend) { G.give(to); G.give(acc); acc = pic; continue; } G.draw(lay, to, { t: pic, b: acc, mode: l.blend, op, R: [view.w, view.h] }); G.give(acc); G.give(pic); acc = to; continue; }
       pic = this.chain(view, l.fx, this.layer(view, l, A)); const to = G.take(view.w, view.h); G.draw(lay, to, { t: pic, b: acc, mode: l.blend, op: 1, R: [view.w, view.h] }); G.give(acc); G.give(pic); acc = to;
     }
     return acc;
   }
 
-  // ---- a picture on the screen. from: the scene being left, k: how far into the new one
+  // ---- a picture on the screen
   begin(sig, frozen) { this.frames = (this.frames || 0) + 1; this.sig = sig; this.dt = frozen ? 0 : Math.min(.1, sig.dt || 0); this.t += this.dt; this.stats.fx = 0; }
-  draw(view, project, sc, { from = null, k = 1, kind = 0, black = 0 } = {}) {
-    if (this.lost) return; const { G } = this, A = FORMATS[project.format] || view.w / view.h; view.n++;
-    let a = this.scene(view, sc, A); if (from && k < 1) { const b = this.scene(view, from, A), q = G.program(PASSAGE, undefined, true), c = G.take(view.w, view.h); G.draw(q, c, { t: b, b: a, k, mode: kind, R: [view.w, view.h], px: view.px }); G.give(a); G.give(b); a = c; }
-    const q = G.program(SHOW, undefined, true); G.draw(q, null, { t: a, k: 1 - black }, this.canvas.width, this.canvas.height); G.give(a);
-    if (view.n % 120 === 0) { for (const [id, m] of view.mem) if (view.n - m.n > 110) { this.wipe(m); view.mem.delete(id); } for (const [id, t] of this.tex) if (this.frames - (t.used || 0) > 3000) { G.gl.deleteTexture(t.tex); this.tex.delete(id); } } G.tidy();
+  show(a, w, h, x = 0, y = 0, k = 1) { this.G.draw(this.G.program(SHOW, undefined, true), null, { t: a, k }, w, h, x, y); }
+  // from: the scene being left, k: how far into the new one; hold: the picture stays as it is
+  draw(view, project, sc, { from = null, k = 1, kind = 0, black = 0, hold = false } = {}) {
+    if (this.lost) return; const { G } = this, A = FORMATS[project.format] || view.w / view.h, { width, height } = this.canvas;
+    if (hold && this.still) return this.show(this.still, width, height, 0, 0, 1 - black);
+    view.step(this.t); let a = this.scene(view, sc, A);
+    if (from && k < 1) { const b = this.scene(view, from, A), c = G.take(view.w, view.h); G.draw(G.program(PASSAGE, undefined, true), c, { t: b, b: a, k, mode: kind, R: [view.w, view.h], px: view.px }); G.give(a); G.give(b); a = c; }
+    this.show(a, width, height, 0, 0, 1 - black);
+    if (hold) { this.still = G.target(a.w, a.h); this.copy(a, this.still); } else if (this.still) { G.drop(this.still); this.still = null; }
+    G.give(a); if (view.n % 120 === 0) this.sweep(view); G.tidy();
   }
-  // a small picture of a scene, or of a layer through some effects, as pixels
-  small(view, make) { const { G } = this, { gl } = G; if (this.lost) return null; view.n++; const a = make(), px = new Uint8ClampedArray(view.w * view.h * 4), c = G.take(view.w, view.h); G.draw(G.program(FLIP, undefined, true), c, { t: a }); gl.bindFramebuffer(gl.FRAMEBUFFER, c.fb); gl.readPixels(0, 0, view.w, view.h, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(px.buffer)); G.give(a); G.give(c); return new ImageData(px, view.w, view.h); }
+  // lets go of what was not used for a while
+  sweep(view) { for (const [id, m] of view.mem) if (view.n - m.n > 110) { this.wipe(m); view.mem.delete(id); } for (const [id, t] of this.tex) if (this.frames - (t.used || 0) > 3000) { this.G.gl.deleteTexture(t.tex); this.tex.delete(id); } }
+  // a borrowed picture as pixels, for a file
+  pixels(a) { const { G } = this, { gl } = G, px = new Uint8ClampedArray(a.w * a.h * 4), c = G.take(a.w, a.h); G.draw(G.program(FLIP, undefined, true), c, { t: a }); gl.bindFramebuffer(gl.FRAMEBUFFER, c.fb); gl.readPixels(0, 0, a.w, a.h, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(px.buffer)); G.give(c); return new ImageData(px, a.w, a.h); }
 }
 const SHOW = HEAD + 'uniform float k; void main(){ vec4 c = texture(t, v); o = vec4(c.rgb * k, 1.); }';
 const FLIP = HEAD + 'void main(){ vec4 c = un(texture(t, vec2(v.x, 1. - v.y))); o = c; }';

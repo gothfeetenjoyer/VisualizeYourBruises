@@ -2,10 +2,14 @@
 const EM = 220, PAD = 40;
 const cache = new Map();
 
+// a font is fetched the first time a word asks for it; until then the word is drawn with another, under another key
+const here = new Set();
+function loaded(font) { if (here.has(font)) return true; const f = `40px "${font}"`; if (document.fonts.check(f)) { here.add(font); return true; } document.fonts.load(f).catch(() => {}); return false; }
+
 // the letters of a text, drawn once in white on one canvas, and where each one goes (in ems, the block centred on 0,0)
-export function letters(text, font, weight = 400) {
-  const key = weight + font + '|' + text; let a = cache.get(key); if (a) return a;
-  const lines = text.split(/\n|\s\/\s/).map((l) => [...l]).slice(0, 8), all = [...new Set(lines.flat())].filter((c) => c.trim()), css = `${weight} ${EM}px "${font}", "Familjen Grotesk", sans-serif`;
+export function letters(text, font) {
+  const there = loaded(font), key = (there ? '' : '?') + font + '|' + text; let a = cache.get(key); if (a) return a;
+  const lines = text.split(/\n|\s\/\s/).map((l) => [...l]).slice(0, 8), all = [...new Set(lines.flat())].filter((c) => c.trim()), css = `${EM}px "${font}", "Familjen Grotesk", sans-serif`;
   const c = document.createElement('canvas'), x = c.getContext('2d'); x.font = css;
   const cell = {}; let px = 0, py = 0, W = 2048, H = EM * 1.6 + PAD;
   const size = all.map((ch) => { const m = x.measureText(ch); return [ch, Math.ceil(Math.max(m.width, m.actualBoundingBoxRight || 0) + Math.max(0, m.actualBoundingBoxLeft || 0)) + PAD * 2, Math.max(0, m.actualBoundingBoxLeft || 0)]; });
@@ -21,7 +25,6 @@ export function letters(text, font, weight = 400) {
   cache.set(key, a); if (cache.size > 60) cache.delete(cache.keys().next().value);
   return a;
 }
-export const forget = () => cache.clear();
 
 // the signs of the "lettres" effect side by side in one strip
 export function strip(chars) {

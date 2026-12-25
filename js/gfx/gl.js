@@ -46,8 +46,9 @@ export class GL {
   tidy() { for (let i = this.pool.length; i--;) if (++this.pool[i].idle > 240) { this.drop(this.pool[i]); this.pool.splice(i, 1); } }
   clear(t, r = 0, g = 0, b = 0, a = 0) { const { gl } = this; gl.bindFramebuffer(gl.FRAMEBUFFER, t ? t.fb : null); gl.clearColor(r, g, b, a); gl.clear(gl.COLOR_BUFFER_BIT); }
   // draws a full picture with program q into dst; u: its uniforms (textures as {tex} or WebGLTexture)
-  draw(q, dst, u, w, h) {
-    const { gl } = this; gl.bindFramebuffer(gl.FRAMEBUFFER, dst ? dst.fb : null); gl.viewport(0, 0, dst ? dst.w : w, dst ? dst.h : h); gl.useProgram(q.p); this.set(q, u); gl.bindVertexArray(this.quad); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  // dst null: the screen, or a part of it
+  draw(q, dst, u, w, h, x = 0, y = 0) {
+    const { gl } = this; gl.bindFramebuffer(gl.FRAMEBUFFER, dst ? dst.fb : null); gl.viewport(x, y, dst ? dst.w : w, dst ? dst.h : h); gl.useProgram(q.p); this.set(q, u); gl.bindVertexArray(this.quad); gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   set(q, u) {
     const { gl } = this; let unit = 0;

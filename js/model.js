@@ -56,12 +56,13 @@ export const cleanFx = (list) => (Array.isArray(list) ? list : []).filter((f) =>
 export function clean(j) {
   const o = project(S(j?.name, 'sans titre')); o.id = S(j?.id, o.id, 24); o.format = FORMATS[j?.format] ? j.format : '16:9'; o.change = ['main', 'drop', '4', '8', '16', '32', '64'].includes(j?.change) ? j.change : 'main';
   o.passage = { kind: Math.min(4, Math.max(0, Math.round(+j?.passage?.kind) || 0)), bars: Math.min(8, Math.max(.25, +j?.passage?.bars || 1)) }; o.made = +j?.made || o.made; o.touched = +j?.touched || o.touched;
+  if (Array.isArray(j?.band) && j.band.length === 2 && j.band.every((x) => x >= 20 && x <= 20000) && j.band[0] < j.band[1]) o.band = j.band.map(Number);
   const list = (Array.isArray(j?.scenes) ? j.scenes : []).slice(0, 64).map((s) => {
     const c = scene(S(s?.name, 'scène')); c.id = S(s?.id, c.id, 24); c.bg = HEX.test(s?.bg) ? s.bg : s?.bg === '' ? '' : c.bg;
     c.layers = (Array.isArray(s?.layers) ? s.layers : []).slice(0, 40).filter((l) => l && KINDS[l.type] && (l.type !== 'motif' || MOTIFS[l.motif])).map((l) => {
       const b = layer(l.type, l.type === 'motif' ? { motif: l.motif } : {}), defs = defsOf(b); b.id = S(l.id, b.id, 24); b.name = S(l.name, b.name); b.on = l.on !== false; b.p = settings(l.p, defs); b.w = wires(l.w, defs); b.blend = Math.min(BLENDS.length - 1, Math.max(0, Math.round(+l.blend) || 0)); b.move = Math.min(MOVES.length - 1, Math.max(0, Math.round(+l.move) || 0)); b.repeat = Math.min(REPEATS.length - 1, Math.max(0, Math.round(+l.repeat) || 0)); if (HEX.test(l.ink)) b.ink = l.ink; b.fx = cleanFx(l.fx);
       if (l.type === 'word') { b.text = S(l.text, '', 300); b.font = S(l.font, b.font, 60); b.cols = Array.isArray(l.cols) && l.cols.length && l.cols.every((x) => HEX.test(x)) ? l.cols.slice(0, 5) : b.cols; b.next = (Array.isArray(l.next) ? l.next : []).filter((x) => typeof x === 'string').map((x) => x.slice(0, 300)).slice(0, 40); b.suite = suite(l.suite); }
-      if ('media' in b) { b.media = S(l.media, null, 60); b.more = (Array.isArray(l.more) ? l.more : []).filter((x) => typeof x === 'string').slice(0, 200); b.suite = suite(l.suite); b.cut = S(l.cut, null, 60); if (l.mirror) b.mirror = true; }
+      if ('media' in b) { b.media = S(l.media, null, 60); b.more = (Array.isArray(l.more) ? l.more : []).filter((x) => typeof x === 'string').slice(0, 200); b.suite = suite(l.suite); b.cut = S(l.cut, null, 60); if (l.reach >= 0 && l.reach <= 1) b.reach = +l.reach; if (l.mirror) b.mirror = true; if (Array.isArray(l.crop) && l.crop.length === 4 && l.crop.every((x) => x >= 0 && x <= 1) && l.crop[2] - l.crop[0] > .02 && l.crop[3] - l.crop[1] > .02) b.crop = l.crop.map(Number); }
       return b;
     });
     return c;
