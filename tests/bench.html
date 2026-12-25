@@ -23,10 +23,10 @@ window.bench = {
       const t0 = t; t += 1 / fps; const hits = []; mime(t0, t, hits); const lv = mimeLevels(t); mimeSpectrum(t, lv, E.spectrum);
       const sig = { t, dt: 1 / fps, hits, lv, beat: t * DEMO_BPM / 60, kick: hits.some((h) => h.kind === 'kick') ? 1 : 0, alive: true };
       wires.begin(sig); E.begin(sig); E.draw(v, project, sc, { from: from === null ? null : project.scenes[from], k, kind });
-      if (keep.includes(i)) out.push(canvas.toDataURL('image/jpeg', .9));
+      if (keep.includes(i) || i === n - 1) out.push(canvas.toDataURL('image/jpeg', .9)); // at once: the page empties it afterwards
       await new Promise((r) => setTimeout(r)); // lets the programs and what the trackers read be ready
     }
-    out.push(canvas.toDataURL('image/jpeg', .9)); E.forget(v); return out;
+    E.forget(v); return out;
   },
   errors: [], async warm() { for (const e of LIST) for (let i = 0; i < 400 && !E.ready(e); i++) await new Promise((r) => setTimeout(r, 10)); },
 };

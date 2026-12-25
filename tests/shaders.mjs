@@ -29,8 +29,8 @@ async function part(i) {
     const two = M.project('y', [Object.assign(M.scene('a', [face()]), { bg: '#000000' }), Object.assign(M.scene('b', [cat()]), { bg: '#ffd0e0' })]); two.at = 1; B.PASSAGES.slice(0, 4).forEach((n, kind) => add('passage ' + n, one(cat(), [], '#ffd0e0'), two, 3, { from: 0, k: .5, kind }));
     const bad = [], bases = new Map(); let n = 0;
     for (const j of jobs.filter((_, k) => k % PAGES === i)) {
-      const key = j.n + JSON.stringify(j.base, (k, v) => (k === 'id' || k === 'made' || k === 'touched' ? undefined : v)); if (!bases.has(key)) bases.set(key, await show(j.base, j.n)); const before = B.errors.length, d = Math.max(...(await show(j.p, j.n, j.o)).map((x, k) => far(bases.get(key)[k], x))); n++;
-      if (B.errors.length > before) bad.push(`${j.name} : ${B.errors.slice(before).join(' ').slice(0, 600)}`); else if (!(d > j.min)) bad.push(`${j.name} : ne change presque rien (${d.toFixed(2)})`);
+      const key = j.n + JSON.stringify(j.base, (k, v) => (k === 'id' || k === 'made' || k === 'touched' ? undefined : v)); if (!bases.has(key)) bases.set(key, await show(j.base, j.n)); const before = B.errors.length, pics = await show(j.p, j.n, j.o), d = Math.max(...pics.map((x, k) => far(bases.get(key)[k], x))), lit = Math.max(...pics.map((x) => x.reduce((s, y, k) => (k % 4 < 3 ? s + y : s), 0) / (x.length * .75))); n++;
+      if (B.errors.length > before) bad.push(`${j.name} : ${B.errors.slice(before).join(' ').slice(0, 600)}`); else if (!(d > j.min)) bad.push(`${j.name} : ne change presque rien (${d.toFixed(2)})`); else if (!(lit > 2)) bad.push(`${j.name} : tout noir`);
     }
     return { bad, n };
   }, [i, PAGES]);
