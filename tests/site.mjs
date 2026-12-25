@@ -21,7 +21,7 @@ await writeFile(join(dir, 'fm1.wav'), wav());
 async function open(site, { hash = '', args = [], ...context } = {}) {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required', ...args] });
   const c = await b.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true, ...context }), errors = [], page = await c.newPage();
-  const listen = (p) => { p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); }); p.on('pageerror', (e) => errors.push(e.stack)); }; listen(page);
+  const listen = (p) => { p.on('console', (m) => { if (m.type() === 'error' || /INVALID_|WebGL: /.test(m.text())) errors.push(m.text()); }); p.on('pageerror', (e) => errors.push(e.stack)); }; listen(page);
   await c.addInitScript(() => { for (const [k, v] of [['vyb-qualite', '360'], ['vyb-film-taille', '360']]) if (localStorage.getItem(k) === null) localStorage.setItem(k, v); window.midi = 0; Navigator.prototype.requestMIDIAccess = () => { window.midi++; return Promise.reject(new Error('no')); }; });
   await page.goto(site.url + hash); await page.waitForFunction(() => document.body.dataset.view !== 'wait');
   const now = (fn, arg) => page.evaluate(`(async () => { const [{ S, scene, layerNow, fxNow }, core, { player }] = await Promise.all([import('./js/state.js'), import('./js/core.js'), import('./js/player.js')]); return (${fn})({ S, scene, layerNow, fxNow, player, ...core }, ${JSON.stringify(arg)}); })()`);

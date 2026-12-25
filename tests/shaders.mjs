@@ -4,10 +4,10 @@ import { createRequire } from 'node:module';
 import { serve } from './serve.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const site = await serve(), browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), PAGES = 4;
+const site = await serve(), browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), PAGES = 4, wrong = new Set(); // what the graphics card refused
 
 async function part(i) {
-  const page = await browser.newPage(); page.on('pageerror', (e) => console.error(e.stack)); await page.goto(site.url + 'tests/bench.html'); await page.waitForFunction(() => window.ready);
+  const page = await browser.newPage(); page.on('pageerror', (e) => console.error(e.stack)); page.on('console', (m) => { if (/INVALID_|WebGL: /.test(m.text())) wrong.add(m.text().slice(0, 300)); }); await page.goto(site.url + 'tests/bench.html'); await page.waitForFunction(() => window.ready);
   return page.evaluate(async ([i, PAGES]) => {
     const B = window.bench, M = B.model, [{ LOOKS }, { MOTIFS }] = await Promise.all([import('../js/looks.js'), import('../js/gfx/motifs.js')]); B.size(192, 108); await B.image('face', '../img/visage.webp'); await B.image('cat', '../img/chat.webp'); await B.image('clown', '../img/clown.webp');
     const small = document.createElement('canvas'); small.width = 48; small.height = 27; const g = small.getContext('2d', { willReadFrequently: true });
@@ -35,5 +35,5 @@ async function part(i) {
     return { bad, n };
   }, [i, PAGES]);
 }
-const out = await Promise.all(Array.from({ length: PAGES }, (_, i) => part(i))), bad = out.flatMap((o) => o.bad); await browser.close(); site.close();
-bad.forEach((b) => console.log('✗ ' + b)); console.log(`${out.reduce((s, o) => s + o.n, 0) - bad.length} images justes, ${bad.length} à revoir`); process.exit(bad.length ? 1 : 0);
+const out = await Promise.all(Array.from({ length: PAGES }, (_, i) => part(i))), n = out.reduce((s, o) => s + o.n, 0), bad = [...out.flatMap((o) => o.bad), ...wrong]; await browser.close(); site.close();
+bad.forEach((b) => console.log('✗ ' + b)); console.log(`${n - bad.length} images justes, ${bad.length} à revoir`); process.exit(bad.length ? 1 : 0);

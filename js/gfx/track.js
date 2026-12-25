@@ -9,10 +9,12 @@ export class Tracker {
   // a tiny copy is asked for, and read when the graphics card has it: never a wait
   look(src, A) {
     const { gl } = this.E.G, H = Math.max(8, Math.round(W / A));
-    if (this.busy) { const s = gl.clientWaitSync(this.busy.sync, 0, 0); if (s === gl.TIMEOUT_EXPIRED || s === gl.WAIT_FAILED) return; const b = this.busy; this.busy = null; gl.deleteSync(b.sync); if (b.H === H && this.px) { gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.pbo); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, this.px); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); this.fresh = true; } }
-    if (this.H !== H) { this.E.G.drop(this.small); this.small = this.E.G.target(W, H); this.px = new Uint8Array(W * H * 4); this.pbo ??= gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.pbo); gl.bufferData(gl.PIXEL_PACK_BUFFER, W * H * 4, gl.STREAM_READ); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); this.H = H; this.before = null; }
+    if (this.busy) { const s = gl.clientWaitSync(this.busy.sync, 0, 0); if (s === gl.TIMEOUT_EXPIRED || s === gl.WAIT_FAILED) return; const b = this.busy; this.busy = null; gl.deleteSync(b.sync); if (b.H === H && this.px) { gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b.pbo); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, this.px); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); this.fresh = true; } gl.deleteBuffer(b.pbo); }
+    if (this.H !== H) { this.E.G.drop(this.small); this.small = this.E.G.target(W, H); this.px = new Uint8Array(W * H * 4); this.H = H; this.before = null; }
     this.E.shrink(src, this.small);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.small.fb); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.pbo); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); this.busy = { sync: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), H }; gl.flush();
+    // a buffer of its own each time: one written again and again floods the console with warnings, and hides the true ones
+    const pbo = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo); gl.bufferData(gl.PIXEL_PACK_BUFFER, W * H * 4, gl.STREAM_READ);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.small.fb); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); this.busy = { sync: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), H, pbo }; gl.flush();
   }
   field(mode) {
     const n = W * this.H, l = new Float32Array(n), f = new Float32Array(n), p = this.px;
