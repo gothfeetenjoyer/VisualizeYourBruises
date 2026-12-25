@@ -21,7 +21,7 @@ const list = {
   ]),
   clown: () => project('clown de 4 h', [
     show('affiche', '#f5edda', motif('rayons'), pic('clown', 'clown', { p: { taille: 1.12, y: -.12 }, w: { taille: wire('kick', 1.2) }, move: 5 }), all(fx('trame', { taille: 9 }), fx('aberration', { decalage: 3 }))),
-    show('tunnel', '#2a0f38', motif('tunnel'), pic('clown', 'clown', { p: { taille: .8 }, w: { taille: wire('kick', 1.05) }, fx: [fx('tordre', { force: 0 }, { force: wire('bass', .5) }), fx('echo', { copies: 4 })] })),
+    show('tunnel', '#2a0f38', motif('tunnel'), pic('clown', 'clown', { p: { taille: .84, y: -.18 }, w: { taille: wire('kick', 1.05) }, fx: [fx('tordre', { force: 0 }, { force: wire('bass', .5) }), fx('echo', { copies: 4 })] })),
     show('gelée', '#ff78a0', motif('bulles', { p: { fond: true } }), pic('clown', 'clown', { p: { taille: 1.05, y: -.08 }, move: 1, fx: [fx('vagues', { force: 16, taille: 300 }), fx('loupe', { force: .1, y: .05, rayon: .4 })] })),
     show('mandala', BLACK, pic('clown', 'clown', { p: { taille: 1.6 }, fx: [fx('kaleido', { branches: 8 }), fx('teinte', { tourne: 0, vitesse: .1 })] })),
   ]),
