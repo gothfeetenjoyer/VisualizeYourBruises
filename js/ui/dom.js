@@ -42,8 +42,9 @@ export const iconButton = (i, label, onclick, { cls = '', solid, ...more } = {})
 
 // a row of choices, one of them on
 export function segments(options, value, onpick, { cols, label } = {}) {
-  const el = h('.seg', { role: 'radiogroup', 'aria-label': label, style: { gridTemplateColumns: `repeat(${cols || options.length}, minmax(0, 1fr))` } });
-  const draw = (v) => el.replaceChildren(...options.map(([k, name]) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(k === v), onclick: () => { draw(k); onpick(k); } }, name)));
+  const el = h('.seg', { role: 'radiogroup', 'aria-label': label, style: { gridTemplateColumns: cols ? `repeat(${cols}, minmax(0, 1fr))` : `repeat(${options.length}, minmax(auto, 1fr))` } });
+  const whole = (i) => (cols && i && i % cols === 0 && i === options.length - 1 ? { gridColumn: '1 / -1' } : null); // the last one, alone on its line
+  const draw = (v) => el.replaceChildren(...options.map(([k, name], i) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(k === v), style: whole(i), onclick: () => { draw(k); onpick(k); } }, name)));
   draw(value); return el;
 }
 export function toggle(name, value, onpick, help) {

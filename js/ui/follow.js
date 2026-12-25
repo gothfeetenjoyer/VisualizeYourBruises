@@ -38,7 +38,7 @@ const beats = () => h('span.beats', { 'aria-hidden': 'true' }, h('i'), h('i'), h
 export function tag(o, name) {
   const now = heardBy(o), said = now.map((s) => SRC[s].name).join(', '), bar = beats();
   const el = h('button.hears', { type: 'button', class: now.length ? 'on' : '', 'aria-haspopup': 'menu', title: now.length ? `Réagit à : ${said}. Touche pour changer.` : 'Faire réagir au son', 'aria-label': now.length ? `${name} réagit à ${said}, changer` : `Faire réagir ${name} au son`, onclick: (e) => { e.stopPropagation(); openSounds(el, o, name); }, ondblclick: (e) => e.stopPropagation() }, bar, h('span', null, now.length ? SRC[now[0]].name + (now.length > 1 ? ` +${now.length - 1}` : '') : 'son'));
-  live.add({ el, bar, o, get: () => pull(o) }); return el;
+  live.add({ el, bar, get: () => pull(o) }); return el;
 }
 function openSounds(anchor, o, name) {
   const now = heardBy(o), item = (s) => ({ text: SRC[s].name, on: now.includes(s), do: () => follow(o, s) });

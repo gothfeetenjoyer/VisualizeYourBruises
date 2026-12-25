@@ -24,13 +24,17 @@ function print(it, lines, size, k) {
   text.font = font; const wide = Math.max(...lines.map((l) => text.measureText(l).width)), W = Math.ceil(wide + pad * 2.4), H = Math.ceil(lead * lines.length + pad * 2);
   text.canvas.width = W; text.canvas.height = H; text.font = font; text.fillStyle = '#fff'; text.textBaseline = 'alphabetic'; lines.forEach((l, i) => text.fillText(l, pad, pad + lead * (i + .8)));
   const M = text.getImageData(0, 0, W, H).data, N = W * H, body = new Float32Array(N), haze = new Float32Array(N), warm = new Float32Array(N), one = lines.length === 1, red0 = one ? pad + text.measureText('Visualize Your B').width : pad + text.measureText('Bru').width * .6, red1 = one ? pad + text.measureText('Visualize Your Bruis').width : pad + text.measureText('Bruise').width;
+  // the slow shapes are worked out every third pixel: enough for them, and nine times shorter
+  const CW = Math.ceil(W / 3), field = (f) => Float32Array.from({ length: CW * Math.ceil(H / 3) }, (_, i) => f((i % CW) * 3 / s, Math.floor(i / CW) * 3 / s));
+  const wear = field((u, v) => step(.34, .6, cloud(u * .8 + 3.2, v * .9 + 8.4) * .75 + cloud(u * 3.1, v * 3.1 + 20) * .25)), smoke = field((u, v) => step(.4, .8, cloud(u * .7 + 40, v * .9 + 2)));
   it.from = [];
   for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) {
-    const u = x / s, v = y / s, row = Math.floor((y - pad) / lead), worn = step(.34, .6, cloud(u * .8 + 3.2, v * .9 + 8.4) * .75 + cloud(u * 3.1, v * 3.1 + 20) * .25), m = M[i * 4 + 3] / 255;
-    warm[i] = one || row >= lines.length - 1 ? step(red0, red1, x + s * .12 * Math.sin(v * 5)) : row === lines.length - 2 ? .38 * step(s * 1.5, s * 2.3, x - pad) : 0;
-    body[i] = m * mix(one ? .62 : .36, 1, Math.max(worn, warm[i] * .7));
+    const at = Math.floor(y / 3) * CW + Math.floor(x / 3), m = M[i * 4 + 3] / 255;
+    // red comes at the end of the last line, and a little pink at the end of the one before
+    const red = step(red0, red1, x + s * .12 * Math.sin(y / s * 5)), row = (y - pad) / lead - lines.length; warm[i] = one ? red : mix(.38 * step(s * 1.5, s * 2.3, x - pad) * step(-2.2, -1.8, row), red, step(-1.25, -.75, row));
+    body[i] = m * mix(one ? .62 : .36, 1, Math.max(wear[at], warm[i] * .7));
     // the ground: a thin smoke of points, thicker behind the letters
-    const ex = (x - W * .46) / (W * .46), ey = (y - H * .5) / (H * .46), edge = Math.max(0, 1 - ex * ex * ex * ex - ey * ey * ey * ey) ** 1.5; haze[i] = edge * step(.4, .8, cloud(u * .7 + 40, v * .9 + 2)) * (one ? .1 : .3);
+    const ex = (x - W * .46) / (W * .46), ey = (y - H * .5) / (H * .46), edge = Math.max(0, 1 - ex * ex * ex * ex - ey * ey * ey * ey) ** 1.5; haze[i] = edge * smoke[at] * (one ? .1 : .3);
     if (m > .6 && it.from.length < 4000 && (i * 7919) % 23 === 0) it.from.push(x, y, warm[i]);
   }
   it.sheets = Array.from({ length: still.matches ? 1 : SHEETS }, () => {
