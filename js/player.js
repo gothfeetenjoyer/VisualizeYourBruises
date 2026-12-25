@@ -6,7 +6,7 @@ export const player = { from: null, start: 0, len: 0, k: 1, bar: null };
 
 export function go(i, beat = player.beat || 0) {
   const p = S.project, n = p.scenes.length; i = ((i % n) + n) % n; if (i === p.at) return;
-  const cut = p.passage.kind === 4; player.from = cut ? null : scene(); player.start = beat; player.len = p.passage.bars * 4; player.k = cut ? 1 : 0; p.at = i; emit('scene'); emit('dirty');
+  const cut = p.passage.kind === 4; player.from = cut ? null : scene(); player.start = beat; player.len = p.passage.bars * 4; player.k = cut ? 1 : 0; p.at = i; emit('scene'); emit('dirty', 'at');
 }
 // once a picture
 export function play(sig) {

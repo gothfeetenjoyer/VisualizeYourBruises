@@ -1,10 +1,11 @@
 // The small things every part of the interface is made of: elements, icons, menus, dialogs, short messages.
 export const $ = (s, el = document) => el.querySelector(s);
 
-// h('button.big', { onclick, 'aria-label': 'x' }, 'text', child)
+// h('button#go.big', { onclick, 'aria-label': 'x' }, 'text', child)
 export function h(tag, props, ...kids) {
-  const [name, ...cls] = tag.split('.');
+  const [head, ...cls] = tag.split('.'), [name, id] = head.split('#');
   const el = document.createElement(name || 'div');
+  if (id) el.id = id;
   if (cls.length) el.className = cls.join(' ');
   for (const [k, v] of Object.entries(props || {})) {
     if (v === undefined || v === null || v === false) continue;
@@ -101,7 +102,7 @@ export function prompt(title, value, yes, act, { max = 60 } = {}) {
 
 // ---- short messages, at the bottom
 export function toast(text, { act, name, time = 4200, cls = '' } = {}) {
-  let box = $('#toasts'); if (!box) document.body.append(box = h('#toasts')), (box.id = 'toasts'), box.setAttribute('role', 'status');
+  let box = $('#toasts'); if (!box) document.body.append(box = h('#toasts', { role: 'status' }));
   const host = [...document.querySelectorAll('dialog[open]')].pop() || document.body; if (box.parentNode !== host) host.append(box);
   const el = h('.toast', { class: cls }, h('span', null, text), act && h('button', { type: 'button', onclick: () => { act(); gone(); } }, name)); const gone = () => { el.classList.add('out'); setTimeout(() => el.remove(), 300); };
   while (box.children.length > 2) box.firstChild.remove(); box.append(el); setTimeout(gone, time);

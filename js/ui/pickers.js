@@ -26,7 +26,7 @@ export async function addLayer() {
   const d = dialog('ajouter un calque', body, { onclose: () => thumbs.clear() });
   for (const m of MOTIF_LIST) { const l = layer('motif', { motif: m.id }); motifs.append(cell(m.name, thumbs.of('m:' + m.id, W, H, (v) => engine.layer(v, l, W / H), { rate: 15, boost: 1.5 }), () => { close(); putLayer(layer('motif', { motif: m.id })); })); }
   const mine = (await allOf('media').catch(() => [])).filter((m) => m.name !== 'masque').sort((a, b) => b.made - a.made).slice(0, 30).map((m) => [m.id, m.name, m.blob.type.startsWith('video')]);
-  for (const [id, name, film] of [...mine, ['ex:clown', 'clown'], ['ex:oeil', 'œil'], ['ex:chat', 'chat'], ['ex:levres', 'lèvres'], ['ex:main', 'main']].slice(0, 36)) old.append(cell(name, mini(id, 260, 156), () => { close(); putLayer(layer(film ? 'video' : 'image', { name, media: id })); }));
+  for (const [id, name, film] of [...mine, ['ex:clown', 'clown'], ['ex:oeil', 'œil'], ['ex:chat', 'chat'], ['ex:visage', 'visage'], ['ex:main', 'main']].slice(0, 36)) old.append(cell(name, mini(id, 260, 156), () => { close(); putLayer(layer(film ? 'video' : 'image', { name, media: id })); }));
 }
 
 /* ---------- an effect, or a look ---------- */

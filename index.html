@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Visualize Your Bruises</title>
+<meta name="description" content="Un atelier libre et gratuit pour faire bouger tes images avec le son, dans le navigateur. Sans compte.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0c0a0b">
+<link rel="icon" href="img/icone.svg" type="image/svg+xml">
+<link rel="manifest" href="vyb.webmanifest">
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/app.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body data-view="wait" data-tab="calques">
+<canvas id="back" width="24" height="15" aria-hidden="true"></canvas>
+<header id="top"></header>
+<main id="home"></main>
+<div id="atelier">
+  <aside id="layers" aria-label="Calques"></aside>
+  <section id="stage" aria-label="Image">
+    <div id="frame"><canvas id="screen" width="1280" height="720"></canvas><div id="over"></div></div>
+    <div id="under"></div>
+  </section>
+  <aside id="panel" aria-label="Réglages"></aside>
+  <section id="sound" aria-label="Son et scènes"></section>
+</div>
+<nav id="tabs" aria-label="Atelier"></nav>
+<div id="live"></div>
+<noscript><p class="sorry">Cette page a besoin de JavaScript pour dessiner.</p></noscript>
+</body>
+</html>

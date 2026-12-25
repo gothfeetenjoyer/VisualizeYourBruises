@@ -13,7 +13,7 @@ let W = 1, H = 1;
 
 // ---- its place
 export function place() {
-  if (!S.project) return; const A = aspect(), bare = document.body.classList.contains('bare') || document.body.dataset.live !== undefined, st = getComputedStyle(stage), pw = stage.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight), ph = stage.clientHeight - (bare ? 0 : under.offsetHeight) - parseFloat(st.paddingTop) - parseFloat(st.paddingBottom);
+  if (!S.project) return; const A = aspect(); document.documentElement.style.setProperty('--shape', A.toFixed(3)); const bare = document.body.classList.contains('bare') || document.body.dataset.live !== undefined, st = getComputedStyle(stage), pw = stage.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight), ph = stage.clientHeight - (bare ? 0 : under.offsetHeight) - parseFloat(st.paddingTop) - parseFloat(st.paddingBottom);
   W = Math.max(40, Math.min(pw, ph * A)); H = W / A; Object.assign(frame.style, { width: W + 'px', height: H + 'px' }); emit('size', { w: W, h: H }); box();
 }
 new ResizeObserver(place).observe(stage);
@@ -62,7 +62,7 @@ over.addEventListener('wheel', (e) => { const l = layerNow(); if (!l || S.tool !
 over.addEventListener('dblclick', () => { const l = layerNow(); if (l?.type === 'word') { S.tab = 'mot'; emit('select'); document.querySelector('#panel textarea')?.focus(); } });
 
 /* ---------- tools ---------- */
-const bar = h('#brush'); bar.id = 'brush'; bar.hidden = true; stage.append(bar);
+const bar = h('#brush', { hidden: true }); stage.append(bar);
 const brush = kept('pinceau', { size: 26, color: '#efe7e0', kind: 'feutre', rub: 'gomme' });
 let work = null; // the canvas being painted: { c, x, id (the picture it replaces), tmp, last }
 
@@ -138,8 +138,8 @@ export function cutNow(l, on, reach = l.reach ?? .3) {
 /* ---------- under the picture ---------- */
 export const quality = { value: kept('qualite', 'auto'), now: 1080, fps: 60 };
 const NAMES = [['auto', 'auto'], [540, '540'], [720, '720'], [1080, '1080'], [1440, '1440'], [2160, '4K']];
-const fmt = button('16:9', () => menu(fmt, Object.keys(FORMATS).map((k) => ({ text: k, on: S.project.format === k, do: () => edit((p) => { p.format = k; }) })))), qual = button('', () => menu(qual, [{ title: 'taille de l’image' }, ...NAMES.map(([k, n]) => ({ text: k === 'auto' ? 'auto, selon l’ordinateur' : n, on: quality.value === k, do: () => { quality.value = k; keep('qualite', k); emit('quality'); } })), '-', { text: 'flashs doux', hint: engine.calm ? 'allumé' : 'éteint', do: () => { engine.calm = !engine.calm; keep('doux', engine.calm); toast(engine.calm ? 'Flashs doux : jamais plus de trois par seconde.' : 'Attention : au-delà de trois flashs par seconde, l’image peut déclencher une crise d’épilepsie dans le public.', { time: 7000 }); } }])), gridB = button('grille', () => { grid.hidden = !grid.hidden; keep('grille', !grid.hidden); gridB.classList.toggle('on', !grid.hidden); }), hide = button('cacher tout (tab)', () => bareNow());
+const fmt = button('16:9', () => menu(fmt, Object.keys(FORMATS).map((k) => ({ text: k, on: S.project.format === k, do: () => edit((p) => { p.format = k; }) })))), qual = button('qualité', () => menu(qual, [{ title: 'taille de l’image' }, ...NAMES.map(([k, n]) => ({ text: k === 'auto' ? 'auto, selon l’ordinateur' : n, on: quality.value === k, do: () => { quality.value = k; keep('qualite', k); emit('quality'); } })), '-', { text: 'flashs doux', hint: engine.calm ? 'allumé' : 'éteint', do: () => { engine.calm = !engine.calm; keep('doux', engine.calm); toast(engine.calm ? 'Flashs doux : jamais plus de trois par seconde.' : 'Attention : au-delà de trois flashs par seconde, l’image peut déclencher une crise d’épilepsie dans le public.', { time: 7000 }); } }])), gridB = button('grille', () => { grid.hidden = !grid.hidden; keep('grille', !grid.hidden); gridB.classList.toggle('on', !grid.hidden); }), hide = button('cacher tout (tab)', () => bareNow());
 under.append(fmt, qual, gridB, h('span.gap'), hide); gridB.classList.toggle('on', !grid.hidden);
 export function bareNow(on = !document.body.classList.contains('bare')) { document.body.classList.toggle('bare', on); place(); if (on) toast('Tab pour tout remettre', { time: 2500 }); }
 let said = '';
-export function tickStage() { const s = `qualité ${quality.value === 'auto' ? 'auto' : NAMES.find((n) => n[0] === quality.value)[1]}, ${Math.round(quality.fps)} i/s`; if (s !== said) { said = s; qual.lastChild.textContent = s; } if (fmt.lastChild.textContent !== S.project.format) fmt.lastChild.textContent = S.project.format; }
+export function tickStage() { const s = `qualité ${quality.value === 'auto' ? 'auto' : NAMES.find((n) => n[0] === quality.value)?.[1] || quality.value}, ${Math.round(quality.fps)} i/s`; if (s !== said) { said = s; qual.lastChild.textContent = s; } if (fmt.lastChild.textContent !== S.project.format) fmt.lastChild.textContent = S.project.format; }

@@ -10,7 +10,7 @@ export const uid = () => (Date.now().toString(36).slice(-5) + (count++).toString
 export const clone = (o) => structuredClone(o);
 
 export const FORMATS = { '16:9': 16 / 9, '9:16': 9 / 16, '1:1': 1, '4:5': 4 / 5, '4:3': 4 / 3, '21:9': 21 / 9 };
-export const KINDS = { image: 'image', video: 'vidéo', camera: 'caméra', word: 'mot', draw: 'dessin', motif: 'motif', all: 'tout ce qui est dessous' };
+export const KINDS = { image: 'image', video: 'vidéo', camera: 'caméra', word: 'mot', draw: 'dessin', motif: 'motif', all: 'tout' };
 export const MOVES = ['ne bouge pas', 'rebondit', 'flotte', 'respire', 'se balance', 'danse', 'tourne', 'tremble', 'traverse', 'saute au kick'];
 export const REPEATS = ['une fois', 'en ronde', 'en grille', 'en pluie', 'en file', 'en miroir', 'en spirale'];
 export const FONTS = [['Familjen Grotesk', 'simple'], ['Federo', 'art nouveau'], ['Bagel Fat One', 'tout rond'], ['Rubik Wet Paint', 'peinture fraîche'], ['Anton', 'affiche'], ['UnifrakturCook', 'gothique'], ['Rubik Glitch', 'cassé'], ['Special Elite', 'machine à écrire'], ['DotGothic16', 'pixels'], ['Reenie Beanie', 'stylo'], ['Playfair Display', 'magazine'], ['Butcherman', 'boucherie']];

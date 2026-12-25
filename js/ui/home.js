@@ -15,14 +15,14 @@ let list = [];
 // ---- keeping
 let timer = 0;
 export const keepNow = async () => { clearTimeout(timer); timer = 0; const p = S.project; if (!p || p.example) return; await store.put('projects', { id: p.id, touched: p.touched, project: clone(p) }).catch(() => toast('Le navigateur n’a plus de place : garde ton projet dans un fichier.', { time: 9000 })); };
-on('dirty', () => { const p = S.project; if (p.example) { delete p.example; p.id = uid(); history.replaceState(null, '', '#' + p.id); } clearTimeout(timer); timer = setTimeout(keepNow, 700); });
+on('dirty', (what) => { const p = S.project; if (p.example) { if (what === 'at') return; delete p.example; p.id = uid(); history.replaceState(null, '', '#' + p.id); } clearTimeout(timer); timer = setTimeout(keepNow, 700); });
 addEventListener('pagehide', () => { if (timer) keepNow(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && timer) keepNow(); });
 
 export function openOne(p) { document.body.dataset.view = 'atelier'; if (location.hash.slice(1) !== p.id) history.pushState(null, '', '#' + p.id); document.title = `${p.name}, Visualize Your Bruises`; thumbs.clear(); openProject(p); thumbs.clear(); }
 export async function goHome() { if (timer) await keepNow(); S.project = null; S.layer = S.fx = S.wire = null; document.body.dataset.view = 'home'; document.title = 'Visualize Your Bruises'; engine.stand = null; if (location.hash) history.pushState(null, '', location.pathname + location.search); await render(); }
 export async function route() {
-  const id = decodeURIComponent(location.hash.slice(1)); if (!id) return S.project ? goHome() : render(); if (S.project?.id === id) return;
-  const e = examples().find((x) => x.id === id), p = e || (await store.get('projects', id).catch(() => null))?.project; if (p) openOne(e ? e : clean(p)); else { history.replaceState(null, '', location.pathname + location.search); render(); }
+  const id = decodeURIComponent(location.hash.slice(1)); if (!id) return goHome(); if (S.project?.id === id) return;
+  const e = examples().find((x) => x.id === id), p = e || (await store.get('projects', id).catch(() => null))?.project; if (p) openOne(e ? e : clean(p)); else { history.replaceState(null, '', location.pathname + location.search); goHome(); }
 }
 addEventListener('popstate', route);
 
@@ -37,7 +37,7 @@ function card(p, first, own) {
 export async function render() {
   list = (await store.all('projects').catch(() => [])).sort((a, b) => b.touched - a.touched).map((x) => x.project); if (S.project) return; const ex = store.kept('exemples', true) || !list.length ? examples() : [];
   const drop = h('button.drop', { type: 'button', onclick: async () => { const f = await pickFiles('image/*,video/*,.vyb', true); if (f.length) takeFiles(f); } }, icon('image', 24), h('span', null, 'pose une image ici pour commencer'));
-  const cards = [...list.map((p, i) => card(p, i === 0, true)), ...ex.map((p, i) => card(p, !list.length && i === 0, false))]; cards.splice(Math.min(cards.length, 7), 0, drop);
+  const cards = [...list.map((p, i) => card(p, i === 0, true)), ...ex.map((p, i) => card(p, !list.length && i === 0, false))]; cards.splice(Math.min(cards.length, 8), 0, drop);
   box.replaceChildren(h('header', null, h('h1', null, 'projets'), h('span.gap'), list.length > 0 && button(store.kept('exemples', true) ? 'cacher les exemples' : 'montrer les exemples', () => { store.keep('exemples', !store.kept('exemples', true)); render(); }), button('ouvrir un fichier', async () => { const [f] = await pickFiles('.vyb'); if (f) arrive.open(f); }, { icon: 'folder' }), button('nouveau projet', () => openOne(project('sans titre', [newScene('scène 1', [layer('motif', { motif: 'fumee' })])])), { icon: 'plus', cls: 'red' })), h('.cards', null, cards)); thumbs.clear();
 }
 // pictures no project uses any more, once in a while

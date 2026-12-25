@@ -25,7 +25,7 @@ export async function takeFiles(files, { apart = false } = {}) {
 }
 
 export function listen() {
-  let depth = 0; const veil = h('#veil', null, h('span', null, 'pose-la ici')); veil.id = 'veil'; veil.hidden = true; document.body.append(veil);
+  let depth = 0; const veil = h('#veil', { hidden: true }, h('span', null, 'pose-la ici')); document.body.append(veil);
   const has = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
   addEventListener('dragenter', (e) => { if (has(e)) { depth++; veil.hidden = false; e.preventDefault(); } });
   addEventListener('dragleave', () => { if (depth && !--depth) veil.hidden = true; });
