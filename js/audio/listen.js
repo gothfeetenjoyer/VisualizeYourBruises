@@ -1,0 +1,143 @@
+// Where the sound comes from. Never MIDI: the FM-1's MIDI port stays with "mes sets", this page only opens its USB audio.
+import { DEMO_BPM, demo, mime, mimeLevels, mimeSpectrum } from './demo.js';
+import { LEVELS, SPECTRUM } from './ear.js';
+
+const RAW = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+const FM1 = /TAWA|FM-?1\b|LILY|ALL ?NIGHTER|M-?VAVE/i, USB = /USB|audio codec|line|interface/i;
+const KEEP = 'vyb-son';
+const now = () => performance.now() / 1000;
+
+export const SOURCES = {
+  mime: { name: 'démo muette', help: 'pour voir bouger sans rien brancher' },
+  usb: { name: 'FM-1 en USB', help: 'l’entrée audio de l’appareil branché' },
+  tab: { name: 'un onglet', help: 'le son d’une autre page' },
+  file: { name: 'un morceau', help: 'un fichier audio à toi' },
+  demo: { name: 'démo hardtek', help: 'une boucle fabriquée ici, avec le son' },
+};
+
+export class Listener extends EventTarget {
+  constructor() {
+    super(); this.src = 'mime'; this.label = SOURCES.mime.name; this.devices = []; this.device = ''; this.error = ''; this.monitor = false; this.busy = false;
+    this.lv = new Float32Array(LEVELS.length); this.spectrum = new Float32Array(SPECTRUM); this.queue = []; this.bpm = DEMO_BPM; this.sure = 1; this.beat0 = 0; this.at0 = 0; this.tap = null; this.taps = [];
+    this.last = 0; this.mimeT = now(); this.offset = 0; this.shift = 0; this.alive = true; this.band = [400, 900]; this.stopSrc = () => {};
+    this.trail = { kick: new Float32Array(180), bass: new Float32Array(180), voice: new Float32Array(180), air: new Float32Array(180) }; this.trailAt = 0; this.kickV = 0;
+    navigator.mediaDevices?.addEventListener?.('devicechange', () => this.plugged());
+  }
+  say() { this.dispatchEvent(new Event('change')); }
+
+  // ---- opening a source
+  async context() {
+    if (!this.ac) {
+      this.ac = new AudioContext({ latencyHint: 'interactive' });
+      await this.ac.audioWorklet.addModule(new URL('./ear-worklet.js', import.meta.url));
+      this.ear = new AudioWorkletNode(this.ac, 'ear', { numberOfOutputs: 1 }); this.ear.port.onmessage = ({ data }) => this.heard(data); this.ear.port.postMessage({ band: this.band });
+      const mute = this.ac.createGain(); mute.gain.value = 0; this.ear.connect(mute).connect(this.ac.destination); // pulled, never heard
+      this.out = this.ac.createGain(); this.out.gain.value = 0; this.out.connect(this.ac.destination);
+      this.ac.onstatechange = () => this.say();
+    }
+    if (this.ac.state !== 'running') await Promise.race([this.ac.resume(), new Promise((r) => setTimeout(r, 400))]);
+    return this.ac;
+  }
+  // the page may not make or hear a sound before it is touched
+  get asleep() { return !!this.ac && this.src !== 'mime' && this.ac.state !== 'running'; }
+  wake() { if (this.asleep) this.ac.resume(); }
+
+  plug(node, src, label, stop) {
+    this.stopSrc(); node.connect(this.ear); node.connect(this.out); this.node = node; this.src = src; this.label = label; this.error = '';
+    this.out.gain.value = src === 'file' || src === 'demo' ? this.volume ?? .8 : this.monitor ? 1 : 0;
+    this.stopSrc = () => { stop(); node.disconnect(); this.stopSrc = () => {}; };
+    this.ear.port.postMessage({ reset: true, band: this.band }); this.ear.port.postMessage({ band: this.band });
+    this.queue = []; this.lv.fill(0); this.sure = 0; this.tap = null; this.at0 = this.beat0 = 0; this.alive = false;
+    localStorage.setItem(KEEP, JSON.stringify({ src: src === 'usb' ? 'usb' : 'mime', device: src === 'usb' ? this.device : this.kept().device })); this.say();
+  }
+  kept() { try { return JSON.parse(localStorage.getItem(KEEP)) || {}; } catch { return {}; } }
+
+  async open(src, arg) {
+    if (this.busy) return false; this.busy = true; this.error = '';
+    try { if (src === 'mime') this.close(); else { await this.context(); await this['open_' + src](arg); } return true; }
+    catch (e) { this.error = this.why(src, e); console.warn('son', src, e); this.say(); return false; }
+    finally { this.busy = false; }
+  }
+  close() { this.stopSrc(); this.src = 'mime'; this.label = SOURCES.mime.name; this.bpm = DEMO_BPM; this.sure = 1; this.tap = null; this.queue = []; this.mimeT = now(); this.error = ''; localStorage.setItem(KEEP, JSON.stringify({ ...this.kept(), src: 'mime' })); this.say(); }
+  why(src, e) {
+    if (src === 'usb') return e.name === 'NotAllowedError' ? 'Le navigateur bloque l’entrée audio. Autorise le micro pour cette page (le petit cadenas à côté de l’adresse), puis réessaie.' : 'Je ne trouve pas d’entrée audio. Branche le FM-1 en USB, allume-le, puis réessaie.';
+    if (src === 'tab') return e.name === 'NoAudio' ? 'Cet onglet est partagé sans son. Recommence et coche « Partager aussi l’audio de l’onglet ».' : e.name === 'NotAllowedError' ? '' : 'Ce navigateur ne sait pas écouter un onglet. Chrome ou Edge sur ordinateur le font.';
+    return 'Ce son ne s’ouvre pas : ' + (e.message || e.name || e);
+  }
+
+  // the FM-1's USB audio by its name; else what was chosen last time; else anything that calls itself USB
+  async open_usb(id) {
+    const md = navigator.mediaDevices; if (!md?.getUserMedia) throw new Error('no input');
+    const ask = (d) => md.getUserMedia({ audio: { ...RAW, channelCount: { ideal: 2 }, ...(d ? { deviceId: { exact: d } } : {}) } });
+    let st = null; const want = id || this.kept().device;
+    if (want) st = await ask(want).catch(() => null);
+    st ??= await ask();
+    this.devices = (await md.enumerateDevices()).filter((d) => d.kind === 'audioinput' && d.deviceId !== 'communications');
+    const cur = st.getAudioTracks()[0].getSettings().deviceId, best = id ? null : this.devices.find((d) => FM1.test(d.label)) || (FM1.test(st.getAudioTracks()[0].label) || want === cur ? null : this.devices.find((d) => USB.test(d.label) && d.deviceId !== 'default'));
+    if (best && best.deviceId !== cur && !(want === cur && !FM1.test(best.label))) { const s2 = await ask(best.deviceId).catch(() => null); if (s2) { st.getTracks().forEach((t) => t.stop()); st = s2; } }
+    const track = st.getAudioTracks()[0]; this.device = track.getSettings().deviceId || '';
+    const label = (track.label || 'entrée audio').replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)/i, '').replace(/^(Microphone|Micro|Line|Ligne)\s*\((.+)\)$/i, '$2');
+    track.onended = () => { if (this.src === 'usb') { this.lost = true; this.error = 'L’entrée audio s’est débranchée. Je la reprends dès qu’elle revient.'; this.say(); } };
+    this.lost = false; this.plug(this.ac.createMediaStreamSource(st), 'usb', label, () => st.getTracks().forEach((t) => { t.onended = null; t.stop(); }));
+    this.isFm1 = FM1.test(track.label);
+  }
+  async plugged() {
+    if (this.src === 'usb' && this.lost) { const l = await navigator.mediaDevices.enumerateDevices(); if (l.some((d) => d.kind === 'audioinput' && (d.deviceId === this.device || FM1.test(d.label)))) this.open('usb', this.device); }
+    else if (this.src === 'usb') { this.devices = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput' && d.deviceId !== 'communications'); this.say(); }
+  }
+  // opened again by itself when the page comes back, if the browser already said yes
+  async again() {
+    if (this.kept().src !== 'usb') return;
+    const p = await navigator.permissions?.query({ name: 'microphone' }).catch(() => null); if (p?.state === 'granted') await this.open('usb');
+  }
+  async open_tab() {
+    const st = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: { ...RAW, suppressLocalAudioPlayback: false }, systemAudio: 'include', selfBrowserSurface: 'exclude' });
+    st.getVideoTracks().forEach((t) => t.stop());
+    if (!st.getAudioTracks().length) throw Object.assign(new Error('no audio'), { name: 'NoAudio' });
+    const t = st.getAudioTracks()[0]; t.onended = () => { if (this.src === 'tab') this.close(); };
+    this.plug(this.ac.createMediaStreamSource(new MediaStream([t])), 'tab', 'onglet partagé', () => { t.onended = null; t.stop(); });
+  }
+  async open_file(file) {
+    const el = new Audio(URL.createObjectURL(file)); el.loop = true; await el.play();
+    this.plug(this.ac.createMediaElementSource(el), 'file', file.name.replace(/\.[^.]+$/, ''), () => { el.pause(); URL.revokeObjectURL(el.src); }); this.player = el;
+  }
+  async open_demo() {
+    const d = demo(this.ac.sampleRate), b = this.ac.createBuffer(1, d.length, this.ac.sampleRate); b.copyToChannel(d, 0);
+    const n = this.ac.createBufferSource(); n.buffer = b; n.loop = true; n.start(); this.plug(n, 'demo', SOURCES.demo.name, () => n.stop());
+  }
+  // the input played by this page too: whoever watches the shared tab hears it
+  setMonitor(on) { this.monitor = on; if (this.out && (this.src === 'usb' || this.src === 'tab')) this.out.gain.setTargetAtTime(on ? 1 : 0, this.ac.currentTime, .02); this.say(); }
+  setVolume(v) { this.volume = v; if (this.out && (this.src === 'file' || this.src === 'demo')) this.out.gain.setTargetAtTime(v, this.ac.currentTime, .02); }
+  setBand(a, b) { this.band = [Math.min(a, b), Math.max(a, b)]; this.ear?.port.postMessage({ band: this.band }); }
+  // a track of what is heard, for a film
+  audioTrack() { if (!this.node || this.src === 'mime') return null; const d = this.ac.createMediaStreamDestination(); this.node.connect(d); return d.stream.getAudioTracks()[0]; }
+
+  // ---- what was heard
+  heard(f) {
+    this.lv.set(f.lv); if (f.sp) this.spectrum.set(f.sp); for (const e of f.ev) this.queue.push(e);
+    this.sure = f.sure; if (f.sure > .3) this.bpmHeard = f.bpm; this.ref = { beat: f.beat, t: f.t, per: 60 / f.bpm }; this.alive = f.on; this.heardAt = f.t;
+  }
+  get time() { return this.src === 'mime' ? now() - this.mimeT : this.ac.currentTime; }
+  // the tempo tapped by hand wins until the source changes or it is let go
+  tapNow() { const t = this.time; this.taps = this.taps.filter((x) => t - x < 2.4); this.taps.push(t); const n = this.taps.length; if (n > 2) { const per = (t - this.taps[0]) / (n - 1); this.tap = { per, t, beat: Math.round(this.beatAt(t)) }; } this.say(); }
+  untap() { this.tap = null; this.taps = []; this.say(); }
+  beatAt(t) {
+    if (this.tap) return this.tap.beat + (t - this.tap.t) / this.tap.per;
+    if (this.src === 'mime') return t * DEMO_BPM / 60;
+    if (this.ref && this.sure > .3) return this.ref.beat + (t - this.ref.t) / this.ref.per;
+    return t * (this.bpmHeard || 120) / 60;
+  }
+  get tempo() { return this.tap ? 60 / this.tap.per : this.src === 'mime' ? DEMO_BPM : this.sure > .3 ? this.bpmHeard : 0; }
+
+  // once a picture: the hits since the last one, the levels, the beat (never going back)
+  frame() {
+    const t = this.time, dt = Math.min(.25, Math.max(0, t - this.last)); let hits;
+    if (this.src === 'mime') { hits = []; mime(Math.max(this.last, t - .25), t, hits); this.lv.set(mimeLevels(t)); mimeSpectrum(t, this.lv, this.spectrum); this.alive = true; }
+    else { hits = this.queue; this.queue = []; if (this.heardAt && t - this.heardAt > .6) { this.alive = false; this.lv.fill(0); } }
+    this.last = t; const b = this.beatAt(t); this.beat = b < this.beat && this.beat - b < .5 ? this.beat : b;
+    for (const h of hits) { if (h.kind === 'kick') this.kickV = Math.max(this.kickV, h.s); if (h.kind === 'drop') this.shift = Math.round(this.beat) % 4; }
+    this.kickV *= Math.exp(-dt * 9);
+    if (t - this.trailAt > 1 / 45) { this.trailAt = t; const T = this.trail, put = (a, v) => { a.copyWithin(0, 1); a[a.length - 1] = v; }; put(T.kick, hits.some((h) => h.kind === 'kick') ? -1 - this.kickV : this.kickV); put(T.bass, this.lv[0]); put(T.voice, this.lv[1]); put(T.air, this.lv[2]); }
+    return { t, dt, hits, lv: this.lv, kick: this.kickV, beat: this.beat - this.shift, tempo: this.tempo || 120, alive: this.alive };
+  }
+}

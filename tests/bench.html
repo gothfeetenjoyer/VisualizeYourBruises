@@ -1,0 +1,35 @@
+<!doctype html><meta charset="utf-8"><title>banc d'essai des images</title>
+<link rel="stylesheet" href="../css/fonts.css"><canvas id="c"></canvas>
+<script type="module">
+// The engine alone, with a clock moved by hand: what tests/shaders.mjs drives.
+import { Engine, View } from '../js/gfx/engine.js';
+import { EFFECTS, LIST } from '../js/gfx/effects.js';
+import { MOTIF_LIST } from '../js/gfx/motifs.js';
+import { BLENDS, PASSAGES } from '../js/gfx/glsl.js';
+import { Wires } from '../js/audio/wires.js';
+import { DEMO_BPM, mime, mimeLevels, mimeSpectrum } from '../js/audio/demo.js';
+import * as model from '../js/model.js';
+
+const canvas = document.getElementById('c'), pics = {}, wires = new Wires(), E = new Engine(canvas, wires, { get: (id) => pics[id] || null });
+let t = 1;
+window.bench = {
+  E, model, EFFECTS, effects: LIST.map((e) => e.id), motifs: MOTIF_LIST.map((e) => e.id), BLENDS, PASSAGES, MOVES: model.MOVES, REPEATS: model.REPEATS,
+  size(w, h) { canvas.width = w; canvas.height = h; },
+  async image(id, url) { const im = new Image(); im.src = url; await im.decode(); const b = await createImageBitmap(im); pics[id] = { id, w: b.width, h: b.height, source: b, stamp: 1 }; },
+  // plays a project for some pictures, then gives what it shows, small
+  async play(project, { n = 30, fps = 30, boost = 1, from = null, k = 1, kind = 0, at = null, keep = [] } = {}) {
+    const v = new View(canvas.width, canvas.height, boost), sc = project.scenes[project.at], out = []; if (at !== null) t = at;
+    for (let i = 0; i < n; i++) {
+      const t0 = t; t += 1 / fps; const hits = []; mime(t0, t, hits); const lv = mimeLevels(t); mimeSpectrum(t, lv, E.spectrum);
+      const sig = { t, dt: 1 / fps, hits, lv, beat: t * DEMO_BPM / 60, kick: hits.some((h) => h.kind === 'kick') ? 1 : 0, alive: true };
+      wires.begin(sig); E.begin(sig); E.draw(v, project, sc, { from: from === null ? null : project.scenes[from], k, kind });
+      if (keep.includes(i)) out.push(canvas.toDataURL('image/jpeg', .9));
+      if (i < 3 || i % 8 === 0) await new Promise((r) => setTimeout(r)); // lets the programs be ready
+    }
+    out.push(canvas.toDataURL('image/jpeg', .9)); E.forget(v); return out;
+  },
+  errors: [], async warm() { for (const e of LIST) for (let i = 0; i < 400 && !E.ready(e); i++) await new Promise((r) => setTimeout(r, 10)); },
+};
+const say = console.error; console.error = (...a) => { bench.errors.push(a.map(String).join(' ')); say(...a); };
+window.ready = true;
+</script>
