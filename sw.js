@@ -1,0 +1,40 @@
+// The site without the network. The network goes first, so that a new version is seen at once; when it is slow or away,
+// the last version seen takes over. The pictures and the projects are not here: the browser keeps them itself.
+const KEPT = 'vyb-1', WAIT = 2000;
+// every file of the site (tests/site.mjs checks the list)
+const FILES = [
+  './', 'vyb.webmanifest', 'css/app.css', 'css/fonts.css', 'js/app.js', 'js/audio/demo.js', 'js/audio/ear-worklet.js',
+  'js/audio/ear.js', 'js/audio/listen.js', 'js/audio/wires.js', 'js/core.js', 'js/examples.js', 'js/fonts.js',
+  'js/gfx/clock.js', 'js/gfx/effects.js', 'js/gfx/engine.js', 'js/gfx/gl.js', 'js/gfx/glsl.js', 'js/gfx/motifs.js',
+  'js/gfx/text.js', 'js/gfx/thumbs.js', 'js/gfx/track.js', 'js/looks.js', 'js/media.js', 'js/model.js',
+  'js/mylooks.js', 'js/player.js', 'js/state.js', 'js/store.js', 'js/ui/corde.js', 'js/ui/dom.js', 'js/ui/export.js',
+  'js/ui/files.js', 'js/ui/home.js', 'js/ui/keys.js', 'js/ui/layers.js', 'js/ui/live.js', 'js/ui/panel.js',
+  'js/ui/pickers.js', 'js/ui/sound.js', 'js/ui/stage.js', 'js/ui/top.js', 'js/zip.js',
+  'fonts/anton-latin-400-normal.woff2', 'fonts/bagel-fat-one-latin-400-normal.woff2',
+  'fonts/butcherman-latin-400-normal.woff2', 'fonts/dotgothic16-latin-400-normal.woff2',
+  'fonts/familjen-grotesk-latin-400-normal.woff2', 'fonts/familjen-grotesk-latin-500-normal.woff2',
+  'fonts/familjen-grotesk-latin-600-normal.woff2', 'fonts/federo-latin-400-normal.woff2',
+  'fonts/playfair-display-latin-400-normal.woff2', 'fonts/reenie-beanie-latin-400-normal.woff2',
+  'fonts/rubik-glitch-latin-400-normal.woff2', 'fonts/rubik-wet-paint-latin-400-normal.woff2',
+  'fonts/special-elite-latin-400-normal.woff2', 'fonts/unifrakturcook-latin-700-normal.woff2', 'img/chat.webp',
+  'img/clown.webp', 'img/grain.png', 'img/icone-192.png', 'img/icone-512.png', 'img/icone.svg', 'img/main.webp',
+  'img/oeil.webp', 'img/visage.webp',
+];
+let away = -1e9; // when the network last failed: for a while nobody waits for it again
+
+addEventListener('install', (e) => {
+  skipWaiting();
+  e.waitUntil(caches.open(KEPT).then((c) => Promise.all(FILES.map((f) => c.add(new Request(f, { cache: 'no-cache' })).catch(() => {})))));
+});
+addEventListener('activate', (e) => e.waitUntil(caches.keys().then((all) => Promise.all(all.filter((k) => k.startsWith('vyb-') && k !== KEPT).map((k) => caches.delete(k)))).then(() => clients.claim())));
+
+async function answer(e) {
+  const store = await caches.open(KEPT), kept = await store.match(e.request, { ignoreSearch: true });
+  const net = fetch(e.request, { cache: 'no-cache' }).then((r) => { if (r.ok) e.waitUntil(store.put(e.request, r.clone())); return r; });
+  if (!kept) return net;
+  if (Date.now() - away < 15000) { e.waitUntil(net.catch(() => {})); return kept; }
+  const late = new Promise((r) => setTimeout(r, WAIT)), first = await Promise.race([net.catch(() => null), late]);
+  if (first?.ok) return first;
+  away = Date.now(); e.waitUntil(net.catch(() => {})); return kept;
+}
+addEventListener('fetch', (e) => { if (e.request.method === 'GET' && e.request.url.startsWith(registration.scope)) e.respondWith(answer(e)); });

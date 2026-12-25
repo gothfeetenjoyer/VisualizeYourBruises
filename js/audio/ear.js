@@ -109,8 +109,9 @@ class Tempo {
     let best = -1, B = 0;
     for (let q = BPM0; q <= BPM1; q += .25) {
       const L = 60 / q * this.rate; let s = 0, n = 0;
-      for (const [k, g] of [[1, 1], [2, 1], [4, 1], [8, .5]]) { const v = at(L * k); if (v !== null) { s += v * g; n += g; } }
-      s = s / n * Math.exp(-.5 * (Math.log2(q / 150) / .75) ** 2);
+      // the beat itself counts more than its multiples: a beat and a half repeats every three beats too
+      for (const [k, g] of [[1, 2.2], [2, 1], [4, 1], [8, .5]]) { const v = at(L * k); if (v !== null) { s += v * g; n += g; } }
+      s = s / n * Math.exp(-.5 * (Math.log2(q / 152) / .75) ** 2);
       if (s > best) { best = s; B = q; }
     }
     const conf = clamp((best / pw - .12) / .35); this.sure += (conf - this.sure) * .45;
@@ -120,7 +121,11 @@ class Tempo {
     for (let d = -.012; d <= .012; d += .001) { const p = P * (1 + d), a = at(p * 4 * this.rate), b = at(p * 8 * this.rate), v = (a ?? 0) + (b ?? 0); if (v > top) { top = v; fine = p; } }
     const near = Math.abs(fine / this.per - 1) < .03;
     if (near) { this.per += (fine - this.per) * .35; this.vote = 0; }
-    else { this.vote = Math.abs(fine / this.cand - 1) < .02 ? this.vote + 1 : 1; this.cand = fine; if (this.vote >= (this.sure > .5 ? 4 : 2) || !this.count) { this.move(this.end, fine); this.vote = 0; } }
+    else {
+      // half, double, two thirds: the same music heard another way, as in a break without its kick; it takes 6 seconds to believe it
+      const kin = [1 / 2, 2 / 3, 3 / 4, 4 / 3, 3 / 2, 2].some((r) => Math.abs(fine / this.per / r - 1) < .03), need = this.sure < .5 ? 2 : kin ? 16 : 4;
+      this.vote = Math.abs(fine / this.cand - 1) < .02 ? this.vote + 1 : 1; this.cand = fine; if (this.vote >= need || !this.count) { this.move(this.end, fine); this.vote = 0; }
+    }
     // where the beat falls: the last seconds folded on one beat, the latest counting more
     const bins = new Float32Array(40); for (let i = this.from; i < TN; i++) { const age = (TN - 1 - i) / this.rate; bins[Math.floor((((this.end - age) / this.per) % 1 + 1) % 1 * 40) % 40] += Math.max(0, this.w[i]) * Math.exp(-age / 3); }
     let m = -1, f = 0; for (let i = 0; i < 40; i++) { const v = bins[i] + .6 * (bins[(i + 1) % 40] + bins[(i + 39) % 40]); if (v > m) { m = v; const l = bins[(i + 39) % 40], r = bins[(i + 1) % 40]; f = i + .5 + clamp((r - l) / (2 * (bins[i] + 1e-6)), -.5, .5); } }

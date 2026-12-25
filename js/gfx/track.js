@@ -18,9 +18,9 @@ export class Tracker {
     const n = W * this.H, l = new Float32Array(n), f = new Float32Array(n), p = this.px;
     for (let i = 0; i < n; i++) l[i] = (p[4 * i] * .3 + p[4 * i + 1] * .59 + p[4 * i + 2] * .11) / 255;
     let lo = 1, hi = 0; for (let i = 0; i < n; i++) if (p[4 * i + 3] > 100) { lo = Math.min(lo, l[i]); hi = Math.max(hi, l[i]); }
-    const k = 1 / Math.max(.05, hi - lo);
-    for (let y = 1; y < this.H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x, a = p[4 * i + 3] / 255, v = (l[i] - lo) * k; f[i] = a * (mode === 0 ? v : mode === 1 ? 1 - v : mode === 2 ? (this.before ? Math.min(1, Math.abs(l[i] - this.before[i]) * 9) : 0) : Math.min(1, (Math.abs(l[i + 1] - l[i - 1]) + Math.abs(l[i + W] - l[i - W])) * k * 2.2)); }
-    if (mode === 2) this.before = l; return this.f = f;
+    const k = 1 / Math.max(.05, hi - lo), was = mode === 2 && this.moved?.length === n ? this.moved : null; // what moved is remembered a moment
+    for (let y = 1; y < this.H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x, a = p[4 * i + 3] / 255, v = (l[i] - lo) * k; f[i] = a * (mode === 0 ? v : mode === 1 ? 1 - v : mode === 2 ? Math.max(this.before ? Math.min(1, Math.abs(l[i] - this.before[i]) * 9) : 0, was ? was[i] * .86 : 0) : Math.min(1, (Math.abs(l[i + 1] - l[i - 1]) + Math.abs(l[i + W] - l[i - W])) * k * 2.2)); }
+    if (mode === 2) { this.before = l; this.moved = f; } return this.f = f;
   }
   at(x, y) { return this.f[clamp(Math.round(y), 0, this.H - 1) * W + clamp(Math.round(x), 0, W - 1)]; }
   // climbs to the best place nearby

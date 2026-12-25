@@ -16,7 +16,7 @@ const list = {
     show('paupière', BLACK, pic('visage', 'visage', { p: { taille: 1.12, y: -.04 }, w: { taille: wire('bass', 1.2) }, fx: [fx('fumee', { force: .35 }), fx('points', { taille: 2.6, densite: .95, contraste: 1.6 }), fx('fuite', { force: .35 }, { force: wire('bass', .7) }), fx('reperage', { nombre: 8 })] })),
     show('œil', BLACK, pic('oeil', 'œil', { p: { taille: 1.12 }, fx: [fx('fumee', { force: .3 }), fx('loupe', { force: .1, rayon: .55, x: -.03, y: .02 }, { force: wire('kick', .42) }), fx('points', { taille: 3 })] })),
     show('cheveux', BLACK, motif('cheveux')),
-    show('barbelé', BLACK, pic('visage', 'visage', { p: { taille: 1.12, op: .42 }, fx: [fx('flou', { force: 10 }), fx('points', { taille: 3 })] }), motif('barbele', { blend: 2, p: { fond: false } })),
+    show('barbelé', BLACK, pic('visage', 'visage', { p: { taille: 1.12, op: .55 }, fx: [fx('flou', { force: 10 }), fx('points', { taille: 3 })] }), motif('barbele', { p: { fond: false, trait: 1.8 } })),
     show('nuit', PAPER, word('nuit', 'Anton', ['#0d0a0b'], { p: { taille: 1.15 }, w: { taille: wire('kick', 1.22) }, fx: [fx('bords', { net: .3, force: 50, noir: 0 }), fx('fuite', { force: .8 })] }), all(fx('grain', { force: .3 }))),
   ]),
   clown: () => project('clown de 4 h', [
@@ -37,9 +37,9 @@ const list = {
   radio: () => project('radio', [
     show('radio', BLACK, pic('main', 'main', { p: { taille: 1.18, x: -.02 }, w: { rot: wire('slow', 6, { bars: 4 }) }, fx: [fx('fumee', { force: .35 }), fx('points', { taille: 2.6, densite: 1.5 }), fx('fils', { nombre: 14 })] })),
     show('froid', BLACK, pic('main', 'main', { p: { taille: 1.18 }, fx: [fx('degrade', { cols: ['#05060f', '#16347a', '#6fb6d8', '#f4fbff'] }), fx('halo', { force: 1 }), fx('decalage', { force: .06 })] })),
-    show('rouge', BLACK, pic('main', 'main', { repeat: 5, p: { taille: 1.1, x: .42 }, fx: [fx('encres', { cols: ['#16040a', RED, '#ffd9c9'] }), fx('trainees', {})] })),
+    show('rouge', BLACK, pic('main', 'main', { crop: [.27, 0, .73, 1], repeat: 5, p: { taille: 1.05 }, fx: [fx('encres', { cols: ['#16040a', RED, '#ffd9c9'] }), fx('trainees', {})] })),
   ]),
-  ondes: () => Object.assign(project('ondes', [show('ondes', BLACK, motif('ondes')), show('fumée', BLACK, motif('fumee')), show('lignes', BLACK, motif('lignes'))]), { format: '9:16' }),
+  ondes: () => Object.assign(project('ondes', [show('ondes', BLACK, motif('ondes')), show('fumée', BLACK, motif('fumee', { p: { force: 1.7, taille: 1.6 }, w: { force: wire('kick', 2) } })), show('lignes', BLACK, motif('lignes'))]), { format: '9:16' }),
   cheveux: () => project('cheveux', [
     show('cheveux', BLACK, motif('cheveux', { fx: [fx('points', { taille: 2.4 })] })),
     show('spectre', BLACK, motif('fumee', { p: { op: .6 } }), motif('spectre', { p: { forme: 2 } }), all(fx('trainees', { duree: .55 }))),

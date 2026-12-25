@@ -126,10 +126,10 @@ export class Engine {
     if (l.repeat === 0) put(x, y, s, r, 0);
     else if (l.repeat === 1) { for (let i = 0; i < n; i++) { const a = TAU * (i / n) + g * .5; put(x + Math.cos(a) * A * .4 * V.re, y + Math.sin(a) * .39 * V.re, s * .42, V.rd ? r + a / rad - 90 : r, i); } if (V.rc) put(x, y, s, r, 0); }
     else if (l.repeat === 2) { const c = s * .4, W = Math.max(.03, z.w * c * (1 + (V.re - 1) * .8) + .02), Hh = Math.max(.03, z.h * c * (1 + (V.re - 1) * .8) + .02), nx = Math.min(12, Math.ceil(A / W / 2) + 1), ny = Math.min(9, Math.ceil(1 / Hh / 2) + 1), sh = ((g * .25) % 1 + 1) % 1; let i = 0; for (let j = -ny; j <= ny; j++) for (let k = -nx; k <= nx; k++) { const px = x + (k + (j & 1 ? .5 : 0) + (j & 1 ? sh : -sh)) * W, py = y + j * Hh; if (Math.abs(px) < A / 2 + W && Math.abs(py) < .5 + Hh && out.length < 260) put(px, py, c, r, (i++ % 7)); } }
-    else if (l.repeat === 3) for (let i = 0; i < n; i++) { const h = hash(i + 1), k = .22 + .3 * hash(i + 31), H = 1 + z.h * s * k * 1.4, d = (((g * (.22 + .3 * hash(i + 61)) + hash(i + 91)) % 1) + 1) % 1; put(x + (h - .5) * A * 1.05, y + H / 2 - d * H, s * k, r + (V.rd ? (hash(i + 7) - .5) * 80 + t * 30 * (hash(i + 8) - .5) : 0), i); }
+    else if (l.repeat === 3) for (let i = 0; i < n; i++) { const h = (i * .618034 + .37) % 1, k = .22 + .3 * hash(i + 31), H = 1 + z.h * s * k * 1.4, d = (((g * (.28 + .14 * hash(i + 61)) + i * .754878) % 1) + 1) % 1; put(x + (h - .5) * A * 1.05, y + H / 2 - d * H, s * k, r + (V.rd ? (hash(i + 7) - .5) * 80 + t * 30 * (hash(i + 8) - .5) : 0), i); }
     else if (l.repeat === 4) { const c = s * .5, W = Math.max(.04, z.w * c * (.55 + V.re * .5)), m = Math.min(40, Math.ceil(A / W) + 2), sh = ((g * .4) % 1 + 1) % 1; for (let i = 0; i < m; i++) put(x + (i - m / 2 + sh) * W, y, c, r, i % 8); }
     else if (l.repeat === 5) { const d = Math.max(Math.abs(x), z.w * s * .5 * V.re); put(-d, y, s, r, 0, 1); put(d, y, s, -r, 0, -1); }
-    else if (l.repeat === 6) for (let i = 0; i < n; i++) { const a = i * .8 * V.re + g * .5, q = .9 ** i; put(x + Math.cos(a) * .5 * q, y + Math.sin(a) * .4 * q, s * .5 * q, r + (V.rd ? a / rad - 90 : i * 5), i); }
+    else if (l.repeat === 6) for (let i = 0; i < n; i++) { const a = i * .75 * V.re + g * .5, q = 1 - i / (n + .5); put(x + Math.cos(a) * A * .4 * q, y + Math.sin(a) * .4 * q, s * .45 * (.2 + .8 * q), r + (V.rd ? a / rad - 90 : 0), i); }
     return out;
   }
 

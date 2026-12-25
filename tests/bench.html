@@ -24,7 +24,7 @@ window.bench = {
       const sig = { t, dt: 1 / fps, hits, lv, beat: t * DEMO_BPM / 60, kick: hits.some((h) => h.kind === 'kick') ? 1 : 0, alive: true };
       wires.begin(sig); E.begin(sig); E.draw(v, project, sc, { from: from === null ? null : project.scenes[from], k, kind });
       if (keep.includes(i)) out.push(canvas.toDataURL('image/jpeg', .9));
-      if (i < 3 || i % 8 === 0) await new Promise((r) => setTimeout(r)); // lets the programs be ready
+      await new Promise((r) => setTimeout(r)); // lets the programs and what the trackers read be ready
     }
     out.push(canvas.toDataURL('image/jpeg', .9)); E.forget(v); return out;
   },

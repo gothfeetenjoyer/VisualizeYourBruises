@@ -47,7 +47,7 @@ function settings(p, defs) {
 }
 function wires(w, defs) {
   const o = {};
-  for (const d of defs) { const x = w?.[d.k]; if (d.t !== 'num' || !x || typeof x !== 'object') continue; try { const c = wire(x.src, 0); o[d.k] = { ...c, mode: x.mode === 'flow' ? 'flow' : 'hit', to: N(x.to, d), gain: Math.min(3, Math.max(0, +x.gain || 1)), gate: Math.min(.95, Math.max(0, +x.gate || 0)), up: Math.min(4000, Math.max(1, +x.up || c.up)), down: Math.min(20000, Math.max(10, +x.down || c.down || 200)), every: Math.max(1, Math.min(64, Math.round(+x.every) || 1)), bars: Math.min(64, Math.max(.125, +x.bars || 1)), ...(x.axis === 'y' ? { axis: 'y' } : {}) }; } catch { /* an unknown sound */ } }
+  for (const d of defs) { const x = w?.[d.k]; if (d.t !== 'num' || !x || typeof x !== 'object') continue; try { const c = wire(x.src, 0); o[d.k] = { ...c, mode: x.mode === 'flow' ? 'flow' : 'hit', to: N(x.to, d), gain: Math.min(3, Math.max(0, +x.gain || 1)), gate: Math.min(.95, Math.max(0, +x.gate || 0)), up: Math.min(4000, Math.max(1, +x.up || c.up)), down: Math.min(20000, Math.max(c.down ? 10 : 0, +x.down || c.down || 0)), every: Math.max(1, Math.min(64, Math.round(+x.every) || 1)), bars: Math.min(64, Math.max(.125, +x.bars || 1)), ...(x.axis === 'y' ? { axis: 'y' } : {}) }; } catch { /* an unknown sound */ } }
   return o;
 }
 const S = (v, d, n = 80) => (typeof v === 'string' ? v.slice(0, n) : d);

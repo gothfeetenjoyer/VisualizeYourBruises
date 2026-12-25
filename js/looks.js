@@ -40,7 +40,7 @@ look('écran', 'minitel', 'minitel', ['lettres', { taille: 18, couleur: false, c
 look('écran', 'thermique', 'caméra thermique', ['chaleur', {}, { glisse: bass(.24) }], ['flou', { force: 5 }, {}], ['tele', { lignes: .35, points: .2, courbe: 0, halo: .3 }, { halo: kick(.9) }]);
 look('écran', 'pixel', 'gros pixels', ['tramage', { taille: 6, niveaux: 3, couleur: true, contraste: 1.3 }, { taille: kick(16) }]);
 
-look('psyché', 'mandala', 'mandala', ['kaleido', { branches: 8, vitesse: .25 }, { zoom: kick(1.45) }], ['teinte', { tourne: 0, arc: .5, saturation: 1.5, vitesse: .15 }, { tourne: bass(.3) }]);
+look('psyché', 'mandala', 'mandala', ['kaleido', { branches: 8, vitesse: .25 }, { zoom: kick(1.4) }], ['teinte', { tourne: 0, arc: .5, saturation: 1.5, vitesse: .15 }, { tourne: bass(.3) }]);
 look('psyché', 'acide', 'acide', ['degrade', { contraste: 1.3, cols: ['#14062b', '#7a1fa2', '#ff5f6d', '#ffe29a', '#c6ff00'] }, { glisse: bass(.4) }], ['vagues', { force: 24, vitesse: 1 }, { force: kick(80) }]);
 look('psyché', 'neon', 'néon', ['contours', { force: 2.4, epaisseur: 2.2 }, { force: kick(5) }], ['teinte', { tourne: 0, arc: 1, saturation: 2, vitesse: .3 }, {}], ['encres', { grain: 0, decalage: 0 }, {}]);
 look('psyché', 'hypnose', 'hypnose', ['zoominfini', { vitesse: .5, tourne: 14 }, { vitesse: kick(2.2) }], ['tordre', { force: .15, rayon: 1.1 }, { force: slow(-.15, 4) }]);
@@ -48,7 +48,7 @@ look('psyché', 'vivant', 'vivant', ['cellules', { taille: 9, contraste: 1.7 }, 
 
 look('mignon', 'gelee', 'gelée', ['loupe', { force: .16, rayon: .8, bord: 0 }, { force: kick(.6) }], ['vagues', { force: 5, taille: 300, vitesse: 1.4 }, { force: bass(20) }]);
 look('mignon', 'savon', 'bulle de savon', ['loupe', { force: .35, rayon: .9, bord: .7 }, { force: kick(.7) }], ['teinte', { tourne: 0, arc: .3, saturation: 1.2, vitesse: .1 }, {}], ['halo', { force: .4, taille: 50, seuil: .5 }, { force: kick(1) }]);
-look('mignon', 'crayon', 'dessin animé', ['stopmotion', { images: 7, tremble: .25, ligne: .7, poses: .55 }, { tremble: kick(1) }]);
+look('mignon', 'crayon', 'dessin animé', ['stopmotion', { images: 7, tremble: .25, ligne: .8, poses: .8 }, { tremble: kick(1) }], ['contours', { force: 1.6, epaisseur: 3, fond: 1, seuil: .3, cols: ['#171019', '#fff6ea'] }, {}]);
 look('mignon', 'perles', 'perles', ['carreaux', { taille: 22, forme: 1, ecart: .08 }, { taille: kick(34) }]);
 look('mignon', 'photomaton', 'pastel', ['degrade', { contraste: .9, cols: ['#ff78a0', '#ffb5cf', '#c9c4ff', '#bfeee0', '#fff3c9'] }, { glisse: bass(.12) }], ['grain', { force: .18 }, {}]);
 
@@ -56,7 +56,7 @@ look('mouvement', 'coup', 'coup de kick', ['camera', { force: .15, secousse: 0, 
 look('mouvement', 'coma', 'traînes', ['trainees', { duree: .75, zoom: 1.006, dy: 1 }, { zoom: kick(1.03) }]);
 look('mouvement', 'pluie', 'pluie de pixels', ['coulures', { longueur: .75, seuil: .5 }, { vitesse: kick(4) }]);
 look('mouvement', 'camera', 'caméra à la main', ['camera', { force: .55, vitesse: .9, zoom: 1.1 }, { secousse: kick(.35) }], ['bords', { force: 30, net: .55, noir: .3 }, {}]);
-look('mouvement', 'triple', 'vision triple', ['echo', { copies: 3, ecart: .12, dx: 0, dy: 0, fondu: .3 }, { dx: kick(110, { every: 2 }), dy: slow(60, 2) }], ['trainees', { duree: .35, zoom: 1, dy: 0 }, {}]);
+look('mouvement', 'triple', 'vision triple', ['echo', { copies: 2, ecart: .1, dx: 48, dy: 0, fondu: .42 }, { dx: kick(150), dy: slow(40, 2) }], ['aberration', { decalage: 5, etale: 0 }, { decalage: kick(22) }]);
 
 /* ---------- one effect, set another way ---------- */
 export const VARIANTS = {

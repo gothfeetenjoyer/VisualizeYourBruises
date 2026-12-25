@@ -80,4 +80,5 @@ addEventListener('pointermove', (e) => { const r = frame.getBoundingClientRect()
 
 listen(); await Promise.all([fonts.start(), looks.start()]); await route(); loop(++turn);
 ear.again(); setTimeout(tidy, 20000);
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol === 'https:') // not on a developer's own machine
+  navigator.serviceWorker.register('sw.js').catch(() => {});

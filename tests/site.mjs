@@ -1,6 +1,6 @@
 // The whole workshop in a real browser, as someone would use it: node tests/site.mjs [name…]
 import { createRequire } from 'node:module';
-import { mkdtemp, readFile, stat, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { demo } from '../js/audio/demo.js';
@@ -30,6 +30,14 @@ async function open(site, { hash = '', args = [], ...context } = {}) {
 const dirty = async (x) => { await x.key('ArrowRight'); };
 
 const T = {
+  async horsligne(x) {
+    const { page, c } = x, root = new URL('..', import.meta.url), text = await readFile(new URL('sw.js', root), 'utf8'), files = [...text.match(/FILES = \[(.*?)\n\]/s)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+    const disk = []; for (const d of ['css', 'js', 'fonts', 'img']) for (const f of await readdir(new URL(d + '/', root), { recursive: true, withFileTypes: true })) if (f.isFile() && !/licences/.test(f.parentPath)) disk.push(join(f.parentPath, f.name).split('/visualizeyourbruises/').at(-1)); 
+    is('fichiers gardés', files.filter((f) => /\//.test(f.slice(2))).sort(), disk.map((f) => f.slice(f.search(/(css|js|fonts|img)\//))).sort());
+    await page.evaluate(async () => { await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready; if (!navigator.serviceWorker.controller) await new Promise((r) => navigator.serviceWorker.addEventListener('controllerchange', r, { once: true })); });
+    await c.setOffline(true); const t = Date.now(); await page.reload(); await page.waitForFunction(() => document.body.dataset.view === 'home'); ok(`sans réseau en ${Date.now() - t} ms`, Date.now() - t < 6000); await until('exemples', async () => (await page.locator('.card').count()) === 8);
+    await page.locator('.card .open').nth(2).click(); await until('le projet', () => page.evaluate(() => document.body.dataset.view === 'atelier')); await c.setOffline(false);
+  },
   async projets(x) {
     const { page, now } = x; is('exemples', await page.locator('.card').count(), 8); await page.locator('.card .open').nth(1).click();
     is('projet ouvert', await now(({ S }) => S.project.name), 'clown de 4 h'); ok('adresse', page.url().endsWith('#ex-clown'));
