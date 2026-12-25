@@ -4,10 +4,10 @@ const KEPT = 'vyb-1', WAIT = 2000;
 // every file of the site (tests/site.mjs checks the list)
 const FILES = [
   './', 'vyb.webmanifest', 'css/app.css', 'css/fonts.css', 'js/app.js', 'js/audio/demo.js', 'js/audio/ear-worklet.js',
-  'js/audio/ear.js', 'js/audio/listen.js', 'js/audio/net-weights.js', 'js/audio/net.js', 'js/audio/wires.js', 'js/core.js', 'js/examples.js', 'js/fonts.js',
+  'js/audio/ear.js', 'js/audio/lag.js', 'js/audio/listen.js', 'js/audio/net-weights.js', 'js/audio/net.js', 'js/audio/wires.js', 'js/core.js', 'js/examples.js', 'js/fonts.js',
   'js/gfx/clock.js', 'js/gfx/effects.js', 'js/gfx/engine.js', 'js/gfx/gl.js', 'js/gfx/glsl.js', 'js/gfx/motifs.js',
   'js/gfx/text.js', 'js/gfx/thumbs.js', 'js/gfx/track.js', 'js/looks.js', 'js/media.js', 'js/model.js',
-  'js/mylooks.js', 'js/player.js', 'js/state.js', 'js/store.js', 'js/ui/corde.js', 'js/ui/dom.js', 'js/ui/export.js',
+  'js/mylooks.js', 'js/player.js', 'js/state.js', 'js/store.js', 'js/ui/corde.js', 'js/ui/dom.js', 'js/ui/drag.js', 'js/ui/export.js',
   'js/ui/files.js', 'js/ui/follow.js', 'js/ui/home.js', 'js/ui/keys.js', 'js/ui/layers.js', 'js/ui/live.js', 'js/ui/logo.js', 'js/ui/panel.js',
   'js/ui/pickers.js', 'js/ui/sound.js', 'js/ui/stage.js', 'js/ui/top.js', 'js/zip.js',
   'fonts/anton-latin-400-normal.woff2', 'fonts/bagel-fat-one-latin-400-normal.woff2',

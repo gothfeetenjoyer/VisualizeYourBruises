@@ -8,6 +8,7 @@ Code, names and comments are in English.
 
 - **Never MIDI.** "mes sets" keeps the FM-1's MIDI port: on Windows only one page can hold it. Here the FM-1 is heard by its USB
   audio input only. `tests/site.mjs` counts the calls to `requestMIDIAccess`: zero.
+- **Never break what works.** The person said it more than once: each change comes with its test, and all of them pass before a push.
 - A sober dark workshop, not one look: the page fades behind the picture (few boxes, thin red lines, no round buttons), but a cute
   cat, a clown or a body must all be at home. Their own taste: grain, dots, smoke, things that melt, flat and misty, never smooth 3D;
   blacks, off white, red as an accent.
@@ -27,18 +28,23 @@ other sites of the account). `main` is the site (GitHub Pages, from the branch).
   TAWA's own engine, each sound rendered apart, mixed anew, half of them heard through poor microphones; what made it (the renderer, the
   examples, the training in JAX, the measures) is in the project's files, `visualize-your-bruises/oreille/`, with its own `LISEZMOI.md`.
   Never trained on the player's recordings. Its front end is written twice, there and in `net.js`: change both. After any change:
-  `tests/ear.test.mjs`. `listen.js`: the sources (USB, a tab, a file, the demos), how easily each sound is heard (`sens`). `demo.js`: the
+  `tests/ear.test.mjs`. A kick that comes back after a silence (the person takes it out and puts it back all the time) has a rule of its own,
+  `back()`: the network alone misses half of those. `lag.js`: how late the USB input is heard; `listen.js` measures it every minute and
+  takes the input again when it is over 45 ms (the browser's queue fills up during a set). `listen.js`: the sources (USB, a tab, a file, the demos), how easily each sound is heard (`sens`). `demo.js`: the
   loop made here, and `mime`, the same without a sound. `wires.js`: a setting pulled by a sound, `{ src, mode: hit | flow, to, gain,
   gate, up, down, every }`. In the code the hats are `air`; until version 1 of the projects `voice` was in fact the acid (`clean()` turns it).
 - `js/gfx/effects.js`: the effects, one `add(family, id, name, settings, wires, shader, more)` each. A shader is `vec4 fx(vec2 v)`, colours
   premultiplied, `p_<setting>` its settings, `ph` its own clock, `px` a pixel at 1080 lines: sizes are written in those pixels, so
   a picture looks the same at every quality. `motifs.js`: pictures from nothing. `engine.js`: layers, copies, movements, chains,
   passages. `glsl.js`: what shaders share, the blends. `track.js`: the frames and threads. `thumbs.js`: the small pictures of the page.
-- `js/looks.js`: the presets (`look(family, id, name, …effects)`), the variants of one effect, the palettes. `mylooks.js`: the person's.
+- `js/looks.js`: the presets (`look(family, id, name, …effects)`), the variants of one effect, the palettes. `mylooks.js`: the person's, and
+  the whole layers they kept (in the same IndexedDB store: its version must not change, an old page in the cache would no longer open it).
 - `js/model.js`: a project is plain data (scenes, layers, effects, wires); `clean()` makes safe whatever a file holds. A setting added
   gets its default there by itself; renaming or removing one needs a new `VERSION` and a passage from the old.
 - `js/state.js`: `edit(fn)` is the only way to change a project (undo, saving, redrawing hang on it). `js/ui/*`: one file a part of the
   page; `dom.js`'s `h()` makes elements. `live.js`: on stage and the window apart. `export.js`: film, picture, project file.
+  `drag.js`: whatever is taken with the hand (`takes(el, start)`), used by the layers, the effects, the scenes and the sounds. `files.js`: files
+  chosen or dropped; `replaceWith()` changes the picture of a layer and keeps the rest (`replaced()` in `model.js` says what stays).
   `follow.js`: what each effect and layer reacts to, said on its row and changed in one gesture. `logo.js`: the name, worn letters on a
   smoke of points; the person asked for this one and found a clean one worse.
 - `js/app.js`: the loop, and the quality that follows what the graphics card can do.

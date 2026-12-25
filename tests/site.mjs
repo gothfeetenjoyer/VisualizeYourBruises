@@ -24,11 +24,15 @@ async function open(site, { hash = '', args = [], ...context } = {}) {
   const listen = (p) => { p.on('console', (m) => { if (m.type() === 'error' || /INVALID_|WebGL: /.test(m.text())) errors.push(m.text()); }); p.on('pageerror', (e) => errors.push(e.stack)); }; listen(page);
   await c.addInitScript(() => { for (const [k, v] of [['vyb-qualite', '360'], ['vyb-film-taille', '360']]) if (localStorage.getItem(k) === null) localStorage.setItem(k, v); window.midi = 0; Navigator.prototype.requestMIDIAccess = () => { window.midi++; return Promise.reject(new Error('no')); }; });
   await page.goto(site.url + hash); await page.waitForFunction(() => document.body.dataset.view !== 'wait');
-  const now = (fn, arg) => page.evaluate(`(async () => { const [{ S, scene, layerNow, fxNow }, core, { player }] = await Promise.all([import('./js/state.js'), import('./js/core.js'), import('./js/player.js')]); return (${fn})({ S, scene, layerNow, fxNow, player, ...core }, ${JSON.stringify(arg)}); })()`);
+  const now = (fn, arg) => page.evaluate(`(async () => { const [{ S, edit, scene, layerNow, fxNow }, core, { player }] = await Promise.all([import('./js/state.js'), import('./js/core.js'), import('./js/player.js')]); return (${fn})({ S, edit, scene, layerNow, fxNow, player, ...core }, ${JSON.stringify(arg)}); })()`);
   return { page, b, c, now, errors, key: (k) => page.keyboard.press(k), say: (t) => page.getByText(t, { exact: true }) };
 }
-// a file dropped on the page
-const drop = (page, name, type, b64) => page.evaluate(([name, type, b]) => { const f = new File([Uint8Array.from(atob(b), (c) => c.charCodeAt(0))], name, { type }), d = new DataTransfer(); d.items.add(f); for (const t of ['dragenter', 'dragover', 'drop']) document.body.dispatchEvent(new DragEvent(t, { dataTransfer: d, bubbles: true, cancelable: true })); }, [name, type, b64]);
+// a file dropped on the page, or on one thing of the page
+const drop = (page, name, type, b64, on = 'body') => page.evaluate(([name, type, b, on]) => { const at = document.querySelector(on); const f = new File([Uint8Array.from(atob(b), (c) => c.charCodeAt(0))], name, { type }), d = new DataTransfer(); d.items.add(f); for (const t of ['dragenter', 'dragover', 'drop']) at.dispatchEvent(new DragEvent(t, { dataTransfer: d, bubbles: true, cancelable: true })); }, [name, type, b64, on]);
+// the mouse takes a thing and lets it go on another: where on it, 0 to 1 across and down
+const drag = async (page, from, to, [u, v] = [.5, .5], key = null) => {
+  const a = await from.boundingBox(), b = await to.boundingBox(); await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2); await page.mouse.down(); if (key) await page.keyboard.down(key); await page.mouse.move(b.x + b.width * u, b.y + b.height * v, { steps: 6 }); await page.mouse.up(); if (key) await page.keyboard.up(key);
+};
 const GIF = 'R0lGODlhGAAQAIEAAOYeHgAAAAAAAAAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQAFAAAACwAAAAAGAAQAAAIIgABCBxIsKDBgwgTKlzIsKHDhxAjSpxIsaLFixgzatxoMCAAIfkEARQAAQAsAAAAABgAEACBHjzmAAAAAAAAAAAACCIAAQgcSLCgwYMIEypcyLChw4cQI0qcSLGixYsYM2rcaDAgADs='; // red, then blue
 const dirty = async (x) => { await x.key('ArrowRight'); };
 
@@ -75,6 +79,42 @@ const T = {
     // how easily a sound is heard, kept for next time
     await page.locator('.names [data-k=acid]').click(); await page.locator('.menu .track').focus(); for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowRight'); await page.reload(); await until('sensibilité gardée', () => now(({ ear }) => Math.abs(ear.sens.acid - .6) < .01));
   },
+  async glisser(x) {
+    const { page, now, key } = x, names = () => now(({ scene }) => scene().layers.map((l) => l.name)), fx = () => now(({ scene }) => scene().layers.map((l) => l.fx.map((f) => f.type))), before = await names(), effects = await fx(); is('la scène', before, ['rayons', 'clown', 'tout']); is('ses effets', effects, [[], [], ['trame', 'aberration']]);
+    const lay = (i) => page.locator('.lay').nth(i), title = (s) => page.locator('#layers .nm', { hasText: s }).first();
+    // a layer under the others, then back on top; and one let go by Escape
+    await drag(page, title('tout'), lay(2), [.5, .95]); is('dessous', await names(), ['tout', 'rayons', 'clown']); is('avec ses effets', await fx(), [['trame', 'aberration'], [], []]); await drag(page, page.locator('.lrow .grip').nth(2), lay(0), [.5, .05]); is('dessus', await names(), before);
+    const a = await title('clown').boundingBox(); await page.mouse.move(a.x + 9, a.y + 9); await page.mouse.down(); await page.mouse.move(a.x + 40, a.y + 400, { steps: 5 }); await key('Escape'); await page.mouse.up(); is('échap : rien ne bouge', await names(), before); is('rien de sélectionné par le glissement', await page.locator('.ghost, .mark, .into').count(), 0);
+    // an effect: its place among the others, another layer, a copy with Ctrl
+    await drag(page, title('trame'), page.locator('.fxrow').nth(1), [.5, .9]); is('après l’autre', (await fx())[2], ['aberration', 'trame']); await drag(page, title('trame'), page.locator('.lrow').nth(1)); is('sur le clown', await fx(), [[], ['trame'], ['aberration']]); is('choisi là', await now(({ layerNow, fxNow }) => [layerNow().name, fxNow().type]), ['clown', 'trame']);
+    await drag(page, title('trame'), page.locator('.lrow').nth(2), [.5, .5], 'Control'); is('une copie', await fx(), [['trame'], ['trame'], ['aberration']]); await key('Control+z'); await key('Control+z'); await key('Control+z'); is('annulé', await fx(), effects);
+    // the scenes: the one on show stays on show
+    const scenes = () => now(({ S }) => [S.project.scenes.map((s) => s.name), S.project.scenes[S.project.at].name]), [order, on] = await scenes(); await drag(page, page.locator('#sound .scene').nth(0), page.locator('#sound .scene').nth(2), [.95, .5]); is('les scènes', await scenes(), [[order[1], order[2], order[0], ...order.slice(3)], on]); await key('Control+z');
+    // a sound on a setting, then on an effect
+    await title('trame').click(); const sound = (k) => page.locator(`.names [data-k=${k}]`); await drag(page, sound('acid'), page.locator('#panel .corde', { hasText: 'angle' }).first()); is('l’angle suit l’acide', await now(({ fxNow }) => fxNow().w.angle.src), 'acid'); await until('il bouge', () => now(({ wires, fxNow }) => wires.pull(fxNow().id + '.angle', fxNow().w.angle) > .1));
+    await drag(page, sound('clap'), page.locator('.fxrow').nth(1)); is('l’effet suit le clap', await now(({ scene }) => [...new Set(Object.values(scene().layers[2].fx[1].w).map((w) => w.src))]), ['clap']); is('le câble est rangé', await page.evaluate(() => document.body.classList.contains('dragging')), false); await sound('kick').click(); ok('un clic règle toujours l’écoute', await page.getByText('sensibilité').isVisible()); await key('Escape');
+    // nothing selected: the grey, the bars, Escape
+    const none = async (what) => { is(what, await page.locator('#layers :is(.lrow, .fxrow).on, #over .box:visible').count(), 0); is(what, await now(({ S }) => [S.layer, S.fx]), [null, null]); }, s = await page.locator('#stage').boundingBox();
+    await title('clown').click(); ok('entouré', await page.locator('#over .box').isVisible()); await page.mouse.click(s.x + s.width / 2, s.y + 8); await none('le gris au-dessus de l’image'); await title('clown').click(); const l = await page.locator('#layers .list').boundingBox(); await page.mouse.click(l.x + l.width / 2, l.y + l.height - 6); await none('le vide sous les calques'); await title('clown').click(); await key('Escape'); await none('échap'); is('rien n’a changé', await names(), before);
+    // a padlock: neither the mouse nor the arrows move it, and what is under it is taken
+    await title('clown').click(); await page.getByRole('button', { name: /^Verrouiller/ }).click(); const f = await page.locator('#frame').boundingBox(), at = () => now(({ scene }) => scene().layers.slice(0, 2).map((l) => l.p.x)); await key('ArrowRight'); await page.mouse.move(f.x + f.width / 2, f.y + f.height / 2); await page.mouse.down(); await page.mouse.move(f.x + f.width * .7, f.y + f.height / 2, { steps: 4 }); await page.mouse.up(); is('le clown n’a pas bougé', (await at())[1], 0);
+    await title('clown').click(); await page.getByRole('button', { name: 'Déverrouiller' }).click(); await key('ArrowRight'); is('déverrouillé', (await at())[1], .01);
+  },
+  async remplacer(x) {
+    const { page, now, key } = x, png = (c, w = 300, hh = 200) => page.evaluate(([c, w, hh]) => { const k = document.createElement('canvas'); k.width = w; k.height = hh; const g = k.getContext('2d'); g.fillStyle = c; g.fillRect(0, 0, w, hh); return k.toDataURL('image/png').split(',')[1]; }, [c, w, hh]), what = (i) => now(({ scene, media }, i) => { const l = scene().layers[i]; return l && { id: l.id, name: l.name, type: l.type, w: media.get(l.media)?.w, taille: l.p.taille, src: l.w.taille?.src, fx: l.fx.map((f) => f.type) }; }, i);
+    const title = (s) => page.locator('#layers .nm', { hasText: s }).first(), sheet = async (s, t) => { await title(s).hover(); await page.locator('.lrow', { hasText: s }).first().getByRole('button', { name: /^Plus/ }).click(); await page.getByRole('menuitem', { name: t }).click(); };
+    await now(({ scene, edit }) => import('./js/ui/follow.js').then(({ plug }) => { const l = scene().layers[0]; edit(() => { l.p.taille = 1.3; }); plug(l, 'taille', 'bass'); })); const was = await until('l’image est là', async () => { const l = await what(0); return l.w && l; }); is('la paupière', [was.type, was.fx.length], ['image', 4]);
+    // by its menu, then undone
+    const [ch] = await Promise.all([page.waitForEvent('filechooser'), sheet(was.name, /^remplacer/)]); await ch.setFiles({ name: 'mur.png', mimeType: 'image/png', buffer: Buffer.from(await png('#a33'), 'base64') }); await until('remplacé', async () => (await what(0)).w === 300); is('tout le reste est là', { ...(await what(0)), w: 0, name: 0 }, { ...was, w: 0, name: 0 }); await key('Control+z'); is('annulé en une fois', await what(0), was);
+    // a file dropped on it; its name stays when it was given by hand
+    await now(({ scene, edit }) => edit(() => { scene().layers[0].name = 'à moi'; })); await drop(page, 'ciel.png', 'image/png', await png('#36a', 320), '.lay .nm'); await until('remplacé par le fichier posé', async () => (await what(0)).w === 320); is('même nom, mêmes effets', [(await what(0)).name, (await what(0)).fx], ['à moi', was.fx]); is('pas de calque en plus', await now(({ scene }) => scene().layers.length), 1);
+    // on another scene, and anywhere else
+    const n = await now(({ S }) => S.project.scenes[2].layers.length); await drop(page, 'sol.png', 'image/png', await png('#333'), '#sound .scene:nth-child(3)'); await until('dans la troisième scène', () => now(({ S }, n) => S.project.scenes[2].layers.length === n + 1 && S.project.scenes[2].layers.at(-1).name === 'sol' && S.project.at === 0, n)); await drop(page, 'lune.png', 'image/png', await png('#fff'), '#stage'); await until('un calque de plus', () => now(({ layerNow }) => layerNow()?.name === 'lune'));
+    // its effects copied on another layer
+    await sheet('à moi', 'copier ses effets'); await sheet('lune', /^coller les 4 effets/); is('les mêmes effets', (await what(1)).fx, was.fx); ok('à lui', await now(({ scene }) => { const [a, b] = scene().layers.map((l) => l.fx.map((f) => f.id)); return a.every((i) => !b.includes(i)); }));
+    // a whole layer kept, then put in another project
+    await sheet('à moi', /^garder ce calque/); await page.locator('dialog input').fill('mon ciel'); await key('Enter'); await until('gardé', () => now(() => import('./js/mylooks.js').then((m) => m.layers.length === 1))); await wait(900); await page.goto(page.url().replace(/#.*/, '#ex-chat')); await page.reload(); await until('l’autre projet', () => now(({ S }) => S.project?.name === 'miaou')); await key('c'); await page.getByRole('button', { name: 'mon ciel', exact: true }).click(); const got = await now(({ scene }) => scene().layers.length - 1); is('avec tout', { ...(await what(got)), id: 0 }, { ...was, id: 0, w: 320, name: 'mon ciel' });
+  },
   async images(x) {
     const { page, now, key } = x; const red = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 400; c.height = 300; const g = c.getContext('2d'); g.fillStyle = '#3a7'; g.fillRect(0, 0, 400, 300); g.fillStyle = '#e22'; g.beginPath(); g.arc(200, 150, 90, 0, 7); g.fill(); return c.toDataURL('image/png').split(',')[1]; });
     await drop(page, 'rond rouge.png', 'image/png', red);
@@ -118,6 +158,13 @@ const T = {
     is('muet par défaut', await now(({ ear }) => ear.out.gain.value), 0); is('jamais de MIDI', await page.evaluate(() => window.midi), 0);
     await page.reload(); await until('rouverte toute seule', () => now(({ ear }) => ear.src === 'usb')); is('toujours pas de MIDI', await page.evaluate(() => window.midi), 0);
   },
+  // an input that comes 90 ms late is noticed, and taken again; the ear goes on hearing it
+  async retard(x) {
+    const { page, now } = x; await page.evaluate(() => { const P = AudioContext.prototype, make = P.createMediaStreamSource; window.taken = 0; P.createMediaStreamSource = function (st) { const s = make.call(this, st); if (window.taken++) return s; const d = this.createDelay(); d.delayTime.value = .09; s.connect(d); return d; }; });
+    await now(({ ear }) => ear.open('usb')); const first = await until('le retard mesuré', () => now(({ ear }) => ear.late), 9000); ok(`en retard (${first})`, first > .085 && first < .14); is('reprise', await page.evaluate(() => window.taken), 2);
+    const then = await until('mesuré encore', () => now(({ ear }, was) => ear.late !== was && ear.late, first), 9000); ok(`plus de retard (${then})`, then < .045); await until('le tempo', () => now(({ ear }) => ear.sure > .5 && Math.abs(ear.tempo - 165) < 2), 15000);
+    await page.locator('.source').click(); ok('dit dans le menu', /^retard de l’écoute : \d+ ms$/.test(await page.locator('.note.late').innerText()));
+  },
   async exporter(x) {
     const { page, now, key } = x; const get = async (act) => { const [d] = await Promise.all([page.waitForEvent('download', { timeout: 40000 }), act()]), f = join(dir, d.suggestedFilename()); await d.saveAs(f); return f; };
     await key('x'); const file = await get(() => page.getByRole('button', { name: /^projet un fichier/ }).click()); ok(file, file.endsWith('miaou.vyb')); is('un zip', (await readFile(file)).subarray(0, 2).toString(), 'PK');
@@ -134,8 +181,9 @@ const T = {
     is('rien ne dépasse', await page.evaluate(() => document.documentElement.scrollWidth), 390); await page.locator('#tabs button').nth(1).tap(); await until('effets', () => page.locator('dialog .cell').count()); await page.locator('dialog .cell').nth(4).tap(); ok('posé', await now(({ layerNow }) => layerNow().fx.length > 0));
   },
 };
-const SET = { projets: {}, reglages: { hash: '#ex-clown' }, effets: { hash: '#ex-clown' }, reagit: { hash: '#ex-clown' }, images: {}, medias: { permissions: ['camera'], args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] }, scenes: { hash: '#ex-paupiere' }, exporter: { hash: '#ex-chat' }, fenetre: { hash: '#ex-clown' }, telephone: { hash: '#ex-clown', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 },
+const SET = { projets: {}, reglages: { hash: '#ex-clown' }, effets: { hash: '#ex-clown' }, reagit: { hash: '#ex-clown' }, glisser: { hash: '#ex-clown' }, remplacer: { hash: '#ex-paupiere' }, images: {}, medias: { permissions: ['camera'], args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] }, scenes: { hash: '#ex-paupiere' }, exporter: { hash: '#ex-chat' }, fenetre: { hash: '#ex-clown' }, telephone: { hash: '#ex-clown', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 },
   usb: { hash: '#ex-clown', permissions: ['microphone'], args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', `--use-file-for-fake-audio-capture=${join(dir, 'fm1.wav')}`] } };
+SET.retard = SET.usb;
 
 const site = await serve(), names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(T), left = [...names]; let bad = 0;
 await Promise.all(Array.from({ length: 4 }, async () => {

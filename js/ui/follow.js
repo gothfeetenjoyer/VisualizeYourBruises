@@ -21,6 +21,8 @@ export function plugged(o, k) {
 }
 export const heardBy = (o) => [...new Set(Object.values(o.w).map((w) => w.src))];
 
+// one of its settings on one sound: how far and how strongly do not change
+export function plug(o, k, src) { edit(() => { const w = o.w[k] || plugged(o, k); o.w[k] = wire(src, w.to, { gain: w.gain }); }); emit('wire'); }
 // everything it does with the sound, on that one sound; null: it no longer listens
 export function follow(o, src) {
   edit(() => {

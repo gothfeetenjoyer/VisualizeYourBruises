@@ -10,6 +10,9 @@ export const EVENTS = ['kick', 'bass', 'voice', 'air', 'clap', 'volume', 'mine',
 export const LEVELS = ['bass', 'voice', 'air', 'volume', 'mine', 'acid'];
 // how sure the network must be that each of HEARS starts, and the least time between two of them, in seconds
 const SURE = [.76, .62, .6, .7, .76], GAP = [.07, .045, .045, .04, .1];
+// a kick after a silence of AWAY beats, when the lows are as loud again as on the kicks before (LOUD: from and to), within NEAR seconds:
+// how sure the network must be, anywhere, or this far from the beat
+const AWAY = 1.6, LOUD = [.9, 1.6], NEAR = .045, BACK = [[.15, 1], [.03, .13]];
 export const SPECTRUM = 64;
 const LOW = 30, HIGH = 16000;
 export const bandHz = (i) => LOW * (HIGH / LOW) ** (i / SPECTRUM);
@@ -128,7 +131,7 @@ class Tempo {
     // where the beat falls: the last seconds folded on one beat, the latest counting more
     const bins = new Float32Array(40); for (let i = this.from; i < TN; i++) { const age = (TN - 1 - i) / this.rate; bins[Math.floor((((this.end - age) / this.per) % 1 + 1) % 1 * 40) % 40] += Math.max(0, this.w[i]) * Math.exp(-age / 3); }
     let m = -1, f = 0; for (let i = 0; i < 40; i++) { const v = bins[i] + .6 * (bins[(i + 1) % 40] + bins[(i + 39) % 40]); if (v > m) { m = v; const l = bins[(i + 39) % 40], r = bins[(i + 1) % 40]; f = i + .5 + clamp((r - l) / (2 * (bins[i] + 1e-6)), -.5, .5); } }
-    const err = this.gap((f / 40) * this.per);
+    if (this.held) return; const err = this.gap((f / 40) * this.per);
     if (Math.abs(err) > .14) { if (++this.off >= 3) { this.anchor += err * this.per; this.off = 0; } } else { this.off = 0; this.anchor += err * this.per * .2; }
   }
   move(t, per) { const b = this.beat(t); this.per = per; this.anchor = t; this.count = b; }
@@ -144,7 +147,7 @@ export class Ear {
     this.b = {}; for (const n of NAMES) this.b[n] = new Band(BANDS[n], rate);
     this.decay = Math.exp(-this.dt / 7); this.range = { volume: new Range(this.dt, 1e-3), mine: new Range(this.dt, 6e-4) }; this.pick = { volume: new Picker(.2, .07), mine: new Picker(.18, .06) };
     this.wait = null; this.net = new Net(rate); this.heard = HEARS.map(() => ({ was: 0, t: -9 })); this.sens = {};
-    this.spec = new Spectrum(rate); this.tempo = new Tempo(rate / hop / 4); this.odf = 0; this.lastDrop = -9; this.kicks = 0; this.loud = 0;
+    this.spec = new Spectrum(rate); this.tempo = new Tempo(rate / hop / 4); this.odf = 0; this.lastDrop = -9; this.kicks = 0; this.kicked = -9; this.deep = this.top = 0; this.filled = -9; this.hint = BACK.map(() => -9); this.loud = 0;
     this.full = 0; this.gone = 0; this.quiet = 0; this.low = 0; this.level = Object.fromEntries(LEVELS.map((k) => [k, 0])); this.events = [];
   }
   setBand(a, b) { this.b.mine = new Band([Math.max(20, Math.min(a, b)), Math.max(a, b)], this.rate); this.range.mine = new Range(this.dt, 6e-4); }
@@ -167,9 +170,11 @@ export class Ear {
     const on = this.loud > 8e-4; this.quiet = all > 6e-4 && on ? 0 : this.quiet + dt;
     const L = this.level; L.volume = this.range.volume.step(all); L.mine = this.range.mine.step(b.mine.now);
     if (!on) { for (const k of LEVELS) L[k] = 0; this.beatOut(); return; }
+    this.tempo.held = this.away && t - this.kicked < 20; // no kick for a moment: the beat stays where it was, not on the bass
     if (told) this.tell(t);
     // a kick has lows under it, at once or within 40 ms: without them it was only expected, as when a break begins
-    if (this.wait) { const { s, at } = this.wait; if (b.sub.now > this.full * .2) { this.hit('kick', s, at); this.kicks++; this.tempo.kick(at); this.wait = null; } else if (t - at > .04) this.wait = null; }
+    if (this.wait) { const { s, at } = this.wait; if (b.sub.now > this.full * .2) { this.kick(s, at); this.wait = null; } else if (t - at > .04) this.wait = null; }
+    this.back(t);
     // the tempo listens to the kicks; and a little to whatever has a click and a body, for a music without any
     const { sub, body, click } = b, B = .3 + body.rise; this.odf = Math.max(this.odf, .4 * Math.min(1, click.jump) * B * step(.35, .6, click.rise), .4 * Math.min(1, sub.jump) * sub.rise * B * step(.6, .85, sub.rise));
     let s;
@@ -182,6 +187,16 @@ export class Ear {
     if (this.quiet > 6) { this.start = true; this.kicks = 0; }
     this.beatOut();
   }
+  kick(s, at) { this.hit('kick', s, at); this.kicks++; this.kicked = at; this.top = 1e-6; this.tempo.kick(at); }
+  get away() { return this.deep > 0 && this.t - this.kicked > AWAY * (this.tempo.sure > .4 ? this.tempo.per : .4); }
+  // the kick was taken out and comes back: the network, used to doing without, is not sure of the first one. The lows, as loud again as
+  // they were on the kicks before, say it is one
+  back(t) {
+    const { sub } = this.b, p = this.net.start[0], from = t - this.kicked;
+    if (from < .045) this.top = Math.max(this.top, sub.now); else if (this.top) { this.deep = this.deep ? this.deep + (this.top - this.deep) * .2 : this.top; this.top = 0; }
+    if (!this.away) return; const off = this.tempo.sure > .4 ? Math.abs(this.tempo.gap(t - HOP / this.rate)) : 1; if (sub.jump > .3 && sub.rise > .6 && sub.now > this.deep * LOUD[0] && sub.now < this.deep * LOUD[1]) this.filled = t;
+    if (BACK.some(([sure, far], i) => { if (p > sure) this.hint[i] = t; return off <= far && Math.min(this.hint[i], this.filled) > t - NEAR; })) { this.heard[0].t = t; this.heard[0].was = 0; this.wait = null; this.kick(.8, t - HOP / this.rate); }
+  }
   // what the network says: a sound starts when it is sure enough and gets no surer; very sure, at once
   tell(t) {
     const { net, heard, level: L, tempo: T } = this, at = t - HOP / this.rate, beat = T.sure > .4 ? (Math.abs(T.gap(at)) < .1 ? 1 : -1) : 0; this.odf = Math.max(this.odf, net.start[0]);
@@ -190,7 +205,7 @@ export class Ear {
       // the voices: it knows when there are some much better than when each word starts
       if (k === 'voice') { const lv = L.voice = clamp((net.level[i] - .3) / .4 * 2 ** (ease / 2)); if (lv < .25) h.was = 0; else if (lv > .5 && !h.was) { h.was = 1; this.hit(k, .5 + .5 * lv, at); } return; }
       // a kick is expected on the beat, and doubted beside it
-      const q = ease + (k === 'kick' ? beat : 0), th = 1 / (1 + (1 / SURE[i] - 1) * Math.exp(q)), lv = Math.min(1, net.level[i] ** 2 * 2 ** (ease / 2)); if (k in L) L[k] = lv;
+      const q = ease + (k === 'kick' ? (this.away ? Math.max(0, beat) : beat) : 0), th = 1 / (1 + (1 / SURE[i] - 1) * Math.exp(q)), lv = Math.min(1, net.level[i] ** 2 * 2 ** (ease / 2)); if (k in L) L[k] = lv;
       if (t - h.t > GAP[i] && (p > Math.max(.9, th) || (h.was >= th && p <= h.was))) { h.t = t; h.was = 0; if (k === 'kick') this.wait = { s: .6 + .4 * p, at }; else this.hit(k, .35 + .65 * lv, at); } else h.was = p;
     });
   }

@@ -14,6 +14,7 @@ import { PALETTES, VARIANTS } from '../looks.js';
 import * as fonts from '../fonts.js';
 import * as looks from '../mylooks.js';
 import { pickFiles } from './files.js';
+import { lockNow } from './layers.js';
 import { cutNow, setTool } from './stage.js';
 
 const box = document.getElementById('panel');
@@ -38,9 +39,9 @@ const settings = (o, defs) => defs.map((d) => setting(o, d));
 
 function colours(value, min, max, put, key) {
   const row = h('.cols'), draw = () => {
-    row.replaceChildren(h('span.n', null, 'couleurs'), ...value.map((c, i) => { const inp = h('input', { type: 'color', value: c, 'aria-label': `Couleur ${i + 1}`, oninput: () => { value = value.map((x, j) => (j === i ? inp.value : x)); chip.style.background = inp.value; edit(() => put(value), { key: key + 'c' + i, quiet: true }); } }); const chip = h('label.chip', { style: { background: c }, title: value.length > min ? 'Clic droit pour enlever' : '', oncontextmenu: (e) => { if (value.length > min) { e.preventDefault(); value = value.filter((_, j) => j !== i); edit(() => put(value)); } } }, inp); return chip; }),
+    row.replaceChildren(...[h('span.n', null, 'couleurs'), ...value.map((c, i) => { const inp = h('input', { type: 'color', value: c, 'aria-label': `Couleur ${i + 1}`, oninput: () => { value = value.map((x, j) => (j === i ? inp.value : x)); chip.style.background = inp.value; edit(() => put(value), { key: key + 'c' + i, quiet: true }); } }); const chip = h('label.chip', { style: { background: c }, title: value.length > min ? 'Clic droit pour enlever' : '', oncontextmenu: (e) => { if (value.length > min) { e.preventDefault(); value = value.filter((_, j) => j !== i); edit(() => put(value)); } } }, inp); return chip; }),
       value.length < max && iconButton('plus', 'Ajouter une couleur', () => { value = [...value, value.at(-1)]; edit(() => put(value)); }),
-      iconButton('drop', 'Palettes', (e) => menu(e.currentTarget, [...PALETTES.map(([name, ...c]) => ({ el: h('button.pal', { type: 'button', 'aria-label': `Palette ${name}`, onclick: () => { value = Array.from({ length: Math.max(min, Math.min(max, value.length)) }, (_, i) => c[i % c.length]); edit(() => put(value)); } }, h('span', null, ...c.map((x) => h('i', { style: { background: x } }))), h('small', null, name)) })), '-', { text: 'à l’envers', stay: true, do: () => { value = [...value].reverse(); edit(() => put(value)); } }, value.length > min && { text: 'une couleur de moins', do: () => { value = value.slice(0, -1); edit(() => put(value)); } }])));
+      iconButton('drop', 'Palettes', (e) => menu(e.currentTarget, [...PALETTES.map(([name, ...c]) => ({ el: h('button.pal', { type: 'button', 'aria-label': `Palette ${name}`, onclick: () => { value = Array.from({ length: Math.max(min, Math.min(max, value.length)) }, (_, i) => c[i % c.length]); edit(() => put(value)); } }, h('span', null, ...c.map((x) => h('i', { style: { background: x } }))), h('small', null, name)) })), '-', { text: 'à l’envers', stay: true, do: () => { value = [...value].reverse(); edit(() => put(value)); } }, value.length > min && { text: 'une couleur de moins', do: () => { value = value.slice(0, -1); edit(() => put(value)); } }]))].filter(Boolean));
   }; draw(); return row;
 }
 
@@ -61,6 +62,7 @@ function tools(l) {
     pic && l.type !== 'draw' && iconButton('erase', 'Gommer', () => setTool(S.tool === 'erase' ? 'move' : 'erase'), { cls: t('erase') }),
     pic && iconButton('crop', 'Recadrer', () => setTool(S.tool === 'crop' ? 'move' : 'crop'), { cls: t('crop') }),
     pic && iconButton('mirror', 'Retourner', () => edit(() => { l.mirror = !l.mirror; }), { cls: l.mirror ? 'on' : '' }),
+    l.type !== 'all' && iconButton('lock', l.lock ? 'Déverrouiller' : 'Verrouiller : il ne bouge plus sur l’image', () => lockNow(l), { cls: l.lock ? 'on' : '' }),
     l.type !== 'all' && iconButton('fit', 'Placer', (e) => menu(e.currentTarget, [pic && { text: 'remplir le cadre', do: () => fit(l, 'fill') }, l.type !== 'motif' && { text: 'tenir dans le cadre', do: () => fit(l, 'in') }, { text: 'remettre au centre', do: () => fit(l) }])));
 }
 function layerTab(l, tab) {

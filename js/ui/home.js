@@ -1,11 +1,12 @@
 // The first page: the projects, all moving, and the examples to start from.
 import { S, on, openProject } from '../state.js';
 import { ask, button, h, icon, iconButton, menu, prompt, toast } from './dom.js';
-import { clean, clone, layer, mediasOf, project, scene as newScene, uid } from '../model.js';
+import { clean, clone, layer, mediasIn, mediasOf, project, scene as newScene, uid } from '../model.js';
 import { FORMATS } from '../model.js';
 import { engine, media, scenePicture, thumbs } from '../core.js';
 import { examples } from '../examples.js';
 import * as store from '../store.js';
+import * as looks from '../mylooks.js';
 import { arrive, pickFiles, takeFiles } from './files.js';
 import { projectFile, readProject, save } from './export.js';
 import { logo } from './logo.js';
@@ -42,5 +43,5 @@ export async function render() {
   const cards = [...list.map((p, i) => card(p, i === 0, true)), ...ex.map((p, i) => card(p, !list.length && i === 0, false))]; cards.splice(Math.min(cards.length, 8), 0, drop);
   box.replaceChildren(h('header', null, name, h('span.gap'), list.length > 0 && button(store.kept('exemples', true) ? 'cacher les exemples' : 'montrer les exemples', () => { store.keep('exemples', !store.kept('exemples', true)); render(); }), button('ouvrir un fichier', async () => { const [f] = await pickFiles('.vyb'); if (f) arrive.open(f); }, { icon: 'folder' }), button('nouveau projet', () => openOne(project('sans titre', [newScene('scène 1', [layer('motif', { motif: 'fumee' })])])), { icon: 'plus', cls: 'red' })), h('.cards', null, cards)); thumbs.clear();
 }
-// pictures no project uses any more, once in a while
-export async function tidy() { const used = new Set(); for (const p of (await store.all('projects').catch(() => [])).map((x) => x.project)) for (const id of mediasOf(p)) used.add(id); if (S.project) for (const id of mediasOf(S.project)) used.add(id); const old = (await store.all('media').catch(() => [])).filter((m) => !used.has(m.id) && (m.name === 'masque' || m.name === 'dessin') && Date.now() - m.made > 864e5); for (const m of old) await store.remove('media', m.id); }
+// pictures no project and no kept layer uses any more, once in a while
+export async function tidy() { const used = new Set(mediasIn(looks.layers.map((l) => l.layer))); for (const p of (await store.all('projects').catch(() => [])).map((x) => x.project)) for (const id of mediasOf(p)) used.add(id); if (S.project) for (const id of mediasOf(S.project)) used.add(id); const old = (await store.all('media').catch(() => [])).filter((m) => !used.has(m.id) && (m.name === 'masque' || m.name === 'dessin') && Date.now() - m.made > 864e5); for (const m of old) await store.remove('media', m.id); }

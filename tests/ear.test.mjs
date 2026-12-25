@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DEMO_BEATS, DEMO_BPM, demo } from '../js/audio/demo.js';
 import { Ear, LEVELS } from '../js/audio/ear.js';
+import { Loud, later } from '../js/audio/lag.js';
 
 const SOUND = demo(44100);
 // what the ear says of the demo played `loops` times; at another rate the same sound is faster or slower
@@ -29,4 +30,11 @@ test('chaque son à sa place', () => {
 test('la sensibilité', () => { const count = (acid) => { const ear = new Ear(44100), block = new Float32Array(128); let n = 0; ear.setSens({ acid }); for (let i = 0; i < SOUND.length; i += 128) { block.set(SOUND.subarray(i, i + 128)); ear.push(block, (f) => { n += f.ev.filter((e) => e.kind === 'acid').length; }); } return n; }, [low, mid, high] = [.1, .5, .9].map(count); assert.ok(low < mid && mid < high, `${low} ${mid} ${high}`); });
 test('le volume de la carte son ne change rien', () => { for (const gain of [.04, .3, 1.2]) { const h = hear({ gain }); assert.ok(Math.abs(h.last.bpm - DEMO_BPM) < .8); assert.ok(Math.abs(h.of('kick').length - 56) <= 3, `${h.of('kick').length} kicks à ${gain}`); } });
 test('le retour du kick est un drop', () => { const h = hear({ loops: 3 }), d = h.of('drop').filter((t) => t > 10); assert.equal(d.length, 2); d.forEach((t, i) => assert.ok(Math.abs(t - (i + 1) * DEMO_BEATS * h.beat) < .06, `à ${t}`)); });
+test('le premier kick au retour', () => { for (const gain of [.1, .5, 1]) { const h = hear({ loops: 4, gain }), kicks = h.of('kick'); for (let n = 1; n < 4; n++) { const t = n * DEMO_BEATS * h.beat; assert.ok(near(kicks, t + .008) < .025, `retour ${n} raté à ${gain}`); } } });
 test('le souffle de l’entrée ne déclenche rien', () => { const h = hear({ gain: 0, noise: .0006 }); assert.equal(h.ev.length, 0); });
+test('le retard entre deux écoutes du même son', () => {
+  const at = Math.round(5 * 44100), loud = (from) => Float32Array.from(new Loud(44100).run(SOUND.subarray(from, from + 44100)).slice(0, 650)), a = loud(at); assert.equal(a.length, 650);
+  for (const ms of [0, 16, 90, 140]) assert.equal(later(a, loud(at - Math.round(ms * 44.1))), ms); assert.equal(later(loud(at), loud(at + 882)), -20);
+  const hole = loud(at - 1323); hole.fill(0, 300, 340); assert.equal(later(a, hole), 30); // the computer stumbled
+  assert.equal(later(a, new Float32Array(650)), null); assert.equal(later(a, Float32Array.from(a, () => Math.random())), null);
+});

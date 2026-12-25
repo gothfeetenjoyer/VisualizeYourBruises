@@ -1,10 +1,12 @@
 // Where the sound comes from. Never MIDI: the FM-1's MIDI port stays with "mes sets", this page only opens its USB audio.
 import { DEMO_BPM, demo, mime, mimeLevels, mimeSpectrum } from './demo.js';
 import { LEVELS, SPECTRUM } from './ear.js';
+import { lag, measurable } from './lag.js';
 
 const RAW = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
 const FM1 = /TAWA|FM-?1\b|LILY|ALL ?NIGHTER|M-?VAVE/i, USB = /USB|audio codec|line|interface/i;
 const KEEP = 'vyb-son', SENS = 'vyb-oreille';
+export const LATE = .045; // an input heard later than this, in seconds, is taken again
 const HEARD = ['kick', 'bass', 'acid', 'air', 'clap', 'voice']; // what the page draws of the sound, one line each
 const now = () => performance.now() / 1000;
 
@@ -20,7 +22,7 @@ export class Listener extends EventTarget {
   constructor() {
     super(); this.src = 'mime'; this.label = SOURCES.mime.name; this.devices = []; this.device = ''; this.error = ''; this.monitor = false; this.busy = false;
     this.lv = new Float32Array(LEVELS.length); this.spectrum = new Float32Array(SPECTRUM); this.queue = []; this.bpm = DEMO_BPM; this.sure = 1; this.beat0 = 0; this.at0 = 0; this.tap = null; this.taps = [];
-    this.last = 0; this.mimeT = now(); this.offset = 0; this.shift = 0; this.alive = true; this.band = [400, 900]; this.stopSrc = () => {};
+    this.last = 0; this.mimeT = now(); this.offset = 0; this.shift = 0; this.alive = true; this.band = [400, 900]; this.late = null; this.stopSrc = () => {};
     this.trail = Object.fromEntries(HEARD.map((k) => [k, new Float32Array(180)])); this.trailAt = 0; this.pulse = { kick: 0, clap: 0, drop: 0 };
     try { this.sens = JSON.parse(localStorage.getItem(SENS)) || {}; } catch { this.sens = {}; }
     navigator.mediaDevices?.addEventListener?.('devicechange', () => this.plugged());
@@ -32,7 +34,7 @@ export class Listener extends EventTarget {
     if (!this.ac) {
       this.ac = new AudioContext({ latencyHint: 'interactive' });
       await this.ac.audioWorklet.addModule(new URL('./ear-worklet.js', import.meta.url));
-      this.ear = new AudioWorkletNode(this.ac, 'ear', { numberOfOutputs: 1 }); this.ear.port.onmessage = ({ data }) => this.heard(data); this.ear.port.postMessage({ band: this.band, sens: this.sens });
+      this.ear = new AudioWorkletNode(this.ac, 'ear', { numberOfOutputs: 1 }); this.ear.port.onmessage = ({ data }) => { if (!data.loud) this.heard(data); }; this.ear.port.postMessage({ band: this.band, sens: this.sens });
       const mute = this.ac.createGain(); mute.gain.value = 0; this.ear.connect(mute).connect(this.ac.destination); // pulled, never heard
       this.out = this.ac.createGain(); this.out.gain.value = 0; this.out.connect(this.ac.destination);
       this.ac.onstatechange = () => this.say();
@@ -45,13 +47,14 @@ export class Listener extends EventTarget {
   wake() { if (this.asleep) this.ac.resume(); }
 
   plug(node, src, label, stop) {
-    this.stopSrc(); node.connect(this.ear); node.connect(this.out); this.node = node; this.src = src; this.label = label; this.error = '';
+    this.stopSrc(); this.late = this.tape = null; this.wire(node); this.src = src; this.label = label; this.error = '';
     this.out.gain.value = src === 'file' || src === 'demo' ? this.volume ?? .8 : this.monitor ? 1 : 0;
-    this.stopSrc = () => { stop(); node.disconnect(); this.stopSrc = () => {}; };
+    this.stopSrc = () => { clearTimeout(this.check); stop(); this.node.disconnect(); this.node = null; this.stopSrc = () => {}; };
     this.ear.port.postMessage({ reset: true, band: this.band }); this.ear.port.postMessage({ band: this.band });
     this.queue = []; this.lv.fill(0); this.sure = 0; this.tap = null; this.at0 = this.beat0 = 0; this.alive = false;
     localStorage.setItem(KEEP, JSON.stringify({ src: src === 'usb' ? 'usb' : 'mime', device: src === 'usb' ? this.device : this.kept().device })); this.say();
   }
+  wire(node) { for (const o of [this.ear, this.out, this.tape]) if (o) node.connect(o); this.node = node; }
   kept() { try { return JSON.parse(localStorage.getItem(KEEP)) || {}; } catch { return {}; } }
 
   async open(src, arg) {
@@ -80,8 +83,18 @@ export class Listener extends EventTarget {
     const track = st.getAudioTracks()[0]; this.device = track.getSettings().deviceId || '';
     const label = (track.label || 'entrée audio').replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)/i, '').replace(/^(Microphone|Micro|Line|Ligne)\s*\((.+)\)$/i, '$2');
     track.onended = () => { if (this.src === 'usb') { this.lost = true; this.error = 'L’entrée audio s’est débranchée. Je la reprends dès qu’elle revient.'; this.say(); } };
-    this.lost = false; this.plug(this.ac.createMediaStreamSource(st), 'usb', label, () => st.getTracks().forEach((t) => { t.onended = null; t.stop(); }));
+    this.lost = false; this.plug(this.ac.createMediaStreamSource(st), 'usb', label, () => st.getTracks().forEach((t) => { t.onended = null; t.stop(); })); this.watch(st);
     this.isFm1 = FM1.test(track.label);
+  }
+  // the delay of the input, a few seconds after it is plugged then every minute. Too long, the input is taken again, which empties the
+  // browser's queue; twice for nothing, the delay is the computer's own and is only told
+  watch(st, tries = 0, wait = 3) {
+    this.check = setTimeout(async () => {
+      const { node } = this, late = measurable() ? await lag(st.getAudioTracks()[0], this.ear).catch(() => null) : null; if (this.node !== node) return;
+      if (late !== null) { this.late = late; this.say(); } const again = late > LATE && tries < 2;
+      if (again) { const next = this.ac.createMediaStreamSource(st); this.wire(next); node.disconnect(); }
+      if (measurable()) this.watch(st, again ? tries + 1 : late > LATE ? tries : 0, again ? 3 : late === null ? 10 : 60);
+    }, wait * 1000);
   }
   async plugged() {
     if (this.src === 'usb' && this.lost) { const l = await navigator.mediaDevices.enumerateDevices(); if (l.some((d) => d.kind === 'audioinput' && (d.deviceId === this.device || FM1.test(d.label)))) this.open('usb', this.device); }
@@ -114,7 +127,7 @@ export class Listener extends EventTarget {
   // how easily one sound is heard, 0 to 1, .5 to begin with
   setSens(k, v) { this.sens[k] = v; if (Math.abs(v - .5) < .005) delete this.sens[k]; localStorage.setItem(SENS, JSON.stringify(this.sens)); this.ear?.port.postMessage({ sens: this.sens }); }
   // a track of what is heard, for a film
-  audioTrack() { if (!this.node || this.src === 'mime') return null; const d = this.ac.createMediaStreamDestination(); this.node.connect(d); return d.stream.getAudioTracks()[0]; }
+  audioTrack() { if (!this.node || this.src === 'mime') return null; const d = this.tape = this.ac.createMediaStreamDestination(); this.node.connect(d); return d.stream.getAudioTracks()[0]; }
 
   // ---- what was heard
   heard(f) {
@@ -128,7 +141,7 @@ export class Listener extends EventTarget {
   beatAt(t) {
     if (this.tap) return this.tap.beat + (t - this.tap.t) / this.tap.per;
     if (this.src === 'mime') return t * DEMO_BPM / 60;
-    if (this.ref && this.sure > .3) return this.ref.beat + (t - this.ref.t) / this.ref.per;
+    if (this.ref && this.sure > .3) return this.ref.beat + (t + (this.late || 0) - this.ref.t) / this.ref.per;
     return t * (this.bpmHeard || 120) / 60;
   }
   get tempo() { return this.tap ? 60 / this.tap.per : this.src === 'mime' ? DEMO_BPM : this.sure > .3 ? this.bpmHeard : 0; }

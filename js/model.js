@@ -32,6 +32,14 @@ export function layer(type, more = {}) {
   if (type === 'motif') { const m = MOTIFS[more.motif] || MOTIFS.ondes; Object.assign(l, { motif: m.id, name: m.name, p: { ...l.p, ...defaults(m) }, w: clone(m.w) }); }
   return Object.assign(l, more);
 }
+// the same again, under names of its own
+export const copyOf = (l) => { const c = clone(l); c.id = uid(); c.fx.forEach((f) => { f.id = uid(); }); return c; };
+// another picture in the place of a layer: where it is, its colours, its movements, its effects and what they follow all stay
+export function replaced(l, type, media, more = []) {
+  const n = layer(type, { ...Object.fromEntries(['id', 'name', 'on', 'blend', 'move', 'repeat', 'ink', 'fx'].map((k) => [k, l[k]])), media, more });
+  for (const { k } of LAYER_P) { n.p[k] = l.p[k]; if (l.w[k]) n.w[k] = l.w[k]; }
+  if (l.suite) n.suite = l.suite; for (const k of ['mirror', 'lock']) if (l[k]) n[k] = true; return n;
+}
 // tone: 'bright' or 'dark', the picture it is put on
 export function effect(type, p = {}, w = null, tone = '') { const d = EFFECTS[type]; return { id: uid(), type, on: true, p: { ...defaults(d), ...d[tone], ...p }, w: clone(w || d.w), mel: 1, zone: 0 }; }
 export const scene = (name = 'scène', layers = []) => ({ id: uid(), name, bg: '#0a0809', layers });
@@ -52,7 +60,15 @@ function wires(w, defs) {
 }
 const S = (v, d, n = 80) => (typeof v === 'string' ? v.slice(0, n) : d);
 const suite = (s) => ({ src: ['kick', 'clap', 'beat', 'drop', 'bass', 'acid', 'air', 'voice'].includes(s?.src) ? s.src : 'kick', every: Math.max(1, Math.min(64, Math.round(+s?.every) || 4)), chance: !!s?.chance });
-export const cleanFx = (list) => (Array.isArray(list) ? list : []).filter((f) => f && EFFECTS[f.type]).slice(0, 16).map((f) => ({ id: S(f.id, uid(), 24), type: f.type, on: f.on !== false, p: settings(f.p, EFFECTS[f.type].p), w: wires(f.w, EFFECTS[f.type].p), mel: N(f.mel ?? 1, { min: 0, max: 1, d: 1 }), zone: Math.min(8, Math.max(0, Math.round(+f.zone) || 0)) }));
+export const MANY = 16; // effects on one layer, at most
+export const cleanFx = (list) => (Array.isArray(list) ? list : []).filter((f) => f && EFFECTS[f.type]).slice(0, MANY).map((f) => ({ id: S(f.id, uid(), 24), type: f.type, on: f.on !== false, p: settings(f.p, EFFECTS[f.type].p), w: wires(f.w, EFFECTS[f.type].p), mel: N(f.mel ?? 1, { min: 0, max: 1, d: 1 }), zone: Math.min(8, Math.max(0, Math.round(+f.zone) || 0)) }));
+export function cleanLayer(l) {
+  if (!l || !KINDS[l.type] || (l.type === 'motif' && !MOTIFS[l.motif])) return null;
+  const b = layer(l.type, l.type === 'motif' ? { motif: l.motif } : {}), defs = defsOf(b); b.id = S(l.id, b.id, 24); b.name = S(l.name, b.name); b.on = l.on !== false; b.p = settings(l.p, defs); b.w = wires(l.w, defs); b.blend = Math.min(BLENDS.length - 1, Math.max(0, Math.round(+l.blend) || 0)); b.move = Math.min(MOVES.length - 1, Math.max(0, Math.round(+l.move) || 0)); b.repeat = Math.min(REPEATS.length - 1, Math.max(0, Math.round(+l.repeat) || 0)); if (HEX.test(l.ink)) b.ink = l.ink; if (l.lock) b.lock = true; b.fx = cleanFx(l.fx);
+  if (l.type === 'word') { b.text = S(l.text, '', 300); b.font = S(l.font, b.font, 60); b.cols = Array.isArray(l.cols) && l.cols.length && l.cols.every((x) => HEX.test(x)) ? l.cols.slice(0, 5) : b.cols; b.next = (Array.isArray(l.next) ? l.next : []).filter((x) => typeof x === 'string').map((x) => x.slice(0, 300)).slice(0, 40); b.suite = suite(l.suite); }
+  if ('media' in b) { b.media = S(l.media, null, 60); b.more = (Array.isArray(l.more) ? l.more : []).filter((x) => typeof x === 'string').slice(0, 200); b.suite = suite(l.suite); b.cut = S(l.cut, null, 60); if (l.reach >= 0 && l.reach <= 1) b.reach = +l.reach; if (l.mirror) b.mirror = true; if (Array.isArray(l.crop) && l.crop.length === 4 && l.crop.every((x) => x >= 0 && x <= 1) && l.crop[2] - l.crop[0] > .02 && l.crop[3] - l.crop[1] > .02) b.crop = l.crop.map(Number); }
+  return b;
+}
 export function clean(j) {
   // up to version 1 what was called the voices was in fact the acid: a project made then goes on moving to it
   if (j && !(j.v >= 2)) j = JSON.parse(JSON.stringify(j).replaceAll('"src":"voice"', '"src":"acid"'));
@@ -61,15 +77,11 @@ export function clean(j) {
   if (Array.isArray(j?.band) && j.band.length === 2 && j.band.every((x) => x >= 20 && x <= 20000) && j.band[0] < j.band[1]) o.band = j.band.map(Number);
   const list = (Array.isArray(j?.scenes) ? j.scenes : []).slice(0, 64).map((s) => {
     const c = scene(S(s?.name, 'scène')); c.id = S(s?.id, c.id, 24); c.bg = HEX.test(s?.bg) ? s.bg : s?.bg === '' ? '' : c.bg;
-    c.layers = (Array.isArray(s?.layers) ? s.layers : []).slice(0, 40).filter((l) => l && KINDS[l.type] && (l.type !== 'motif' || MOTIFS[l.motif])).map((l) => {
-      const b = layer(l.type, l.type === 'motif' ? { motif: l.motif } : {}), defs = defsOf(b); b.id = S(l.id, b.id, 24); b.name = S(l.name, b.name); b.on = l.on !== false; b.p = settings(l.p, defs); b.w = wires(l.w, defs); b.blend = Math.min(BLENDS.length - 1, Math.max(0, Math.round(+l.blend) || 0)); b.move = Math.min(MOVES.length - 1, Math.max(0, Math.round(+l.move) || 0)); b.repeat = Math.min(REPEATS.length - 1, Math.max(0, Math.round(+l.repeat) || 0)); if (HEX.test(l.ink)) b.ink = l.ink; b.fx = cleanFx(l.fx);
-      if (l.type === 'word') { b.text = S(l.text, '', 300); b.font = S(l.font, b.font, 60); b.cols = Array.isArray(l.cols) && l.cols.length && l.cols.every((x) => HEX.test(x)) ? l.cols.slice(0, 5) : b.cols; b.next = (Array.isArray(l.next) ? l.next : []).filter((x) => typeof x === 'string').map((x) => x.slice(0, 300)).slice(0, 40); b.suite = suite(l.suite); }
-      if ('media' in b) { b.media = S(l.media, null, 60); b.more = (Array.isArray(l.more) ? l.more : []).filter((x) => typeof x === 'string').slice(0, 200); b.suite = suite(l.suite); b.cut = S(l.cut, null, 60); if (l.reach >= 0 && l.reach <= 1) b.reach = +l.reach; if (l.mirror) b.mirror = true; if (Array.isArray(l.crop) && l.crop.length === 4 && l.crop.every((x) => x >= 0 && x <= 1) && l.crop[2] - l.crop[0] > .02 && l.crop[3] - l.crop[1] > .02) b.crop = l.crop.map(Number); }
-      return b;
-    });
+    c.layers = (Array.isArray(s?.layers) ? s.layers : []).slice(0, 40).map(cleanLayer).filter(Boolean);
     return c;
   });
   if (list.length) o.scenes = list; o.at = Math.min(o.scenes.length - 1, Math.max(0, Math.round(+j?.at) || 0)); return o;
 }
-// every picture a project uses
-export const mediasOf = (p) => [...new Set(p.scenes.flatMap((s) => s.layers.flatMap((l) => [l.media, l.cut, ...(l.more || [])])).filter(Boolean))];
+// every picture some layers use, or a project
+export const mediasIn = (layers) => [...new Set(layers.flatMap((l) => [l.media, l.cut, ...(l.more || [])]).filter(Boolean))];
+export const mediasOf = (p) => mediasIn(p.scenes.flatMap((s) => s.layers));

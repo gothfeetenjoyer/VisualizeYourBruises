@@ -1,14 +1,15 @@
 // The bottom of the workshop: where the sound comes from, what is heard in it, and the scenes.
-import { S, edit, emit, on, scene, select } from '../state.js';
+import { S, edit, emit, fxNow, layerNow, on, scene, select } from '../state.js';
 import { ask, button, closeMenu, h, icon, iconButton, menu, prompt, toast, toggle } from './dom.js';
-import { SOURCES } from '../audio/listen.js';
+import { LATE, SOURCES } from '../audio/listen.js';
 import { PASSAGES } from '../gfx/glsl.js';
-import { clone, scene as newScene, uid } from '../model.js';
+import { clone, copyOf, scene as newScene, uid } from '../model.js';
 import { aspect, ear, scenePicture, thumbs, wires } from '../core.js';
 import { CHANGES, go } from '../player.js';
 import { corde } from './corde.js';
+import { between, put, takes } from './drag.js';
+import { follow, plug } from './follow.js';
 import { SRC } from '../audio/wires.js';
-import { copyOf } from './layers.js';
 import { pickFiles } from './files.js';
 import { film, filmNow } from './export.js';
 import { stagehand } from './live.js';
@@ -18,7 +19,8 @@ const meter = h('span.meter', { 'aria-hidden': 'true' }, Array.from({ length: 10
 const source = h('button.line.source', { type: 'button', 'aria-haspopup': 'menu', onclick: () => (source.getAttribute('aria-expanded') === 'true' ? closeMenu() : openSources(source)) }, icon('usb'), label, meter, icon('down', 14));
 const freeze = iconButton('pause', 'Figer l’image (espace)', () => stagehand.freeze()), rec = iconButton('rec', 'Filmer', () => filmNow(), { solid: true, cls: 'rec' });
 const trails = h('canvas.trails', { width: 712, height: 252, role: 'img', 'aria-label': 'Ce que la page entend : kick, basse, acide, charleys, clap et voix' });
-const names = h('.names', null, ROWS.map((k) => h('button', { type: 'button', 'data-k': k, 'aria-haspopup': 'menu', title: `Régler comment la page entend ${SRC[k].say}`, onclick: (e) => openSens(k, e.currentTarget) }, SRC[k].name)));
+const names = h('.names', null, ROWS.map((k) => h('button', { type: 'button', 'data-k': k, 'aria-haspopup': 'menu', title: `Glisse-le sur un réglage ou un effet : il suivra ${SRC[k].say}. Un clic règle comment la page l’entend.`, onclick: (e) => openSens(k, e.currentTarget) }, SRC[k].name)));
+for (const b of names.children) takes(b, () => soundInHand(b.dataset.k));
 const scenes = h('.scenes');
 box.append(h('.transport', null, freeze, rec, time, source, bpm, h('span.unit', null, 'BPM'), tap, free, h('span.gap')), h('.lower', null, h('.heard', null, names, trails), scenes));
 
@@ -26,7 +28,7 @@ export async function open(src, arg) { const ok = await ear.open(src, arg); if (
 export function openSources(anchor) {
   const now = ear.src, item = (k, ic, act = () => open(k)) => ({ text: SOURCES[k].name, hint: SOURCES[k].help, icon: ic, on: now === k, do: act });
   const devices = now === 'usb' && ear.devices.length > 1 ? ['-', { title: 'l’entrée écoutée' }, ...ear.devices.map((d) => ({ text: d.label.replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)/i, '') || 'entrée audio', on: d.deviceId === ear.device, do: () => open('usb', d.deviceId) }))] : [];
-  const loud = now === 'file' || now === 'demo' ? ['-', { el: h('.pad', null, corde({ def: { k: 'v', n: 'volume', min: 0, max: 1, d: .8, u: '%', c: 2 }, get: () => ear.volume ?? .8, set: (v) => ear.setVolume(v) })) }] : now === 'usb' || now === 'tab' ? ['-', { el: h('.pad', { title: 'Utile si le public n’écoute que l’onglet partagé. Sinon tu l’entendrais deux fois.' }, toggle('faire sortir le son par cette page', ear.monitor, (v) => ear.setMonitor(v))) }] : [];
+  const loud = now === 'file' || now === 'demo' ? ['-', { el: h('.pad', null, corde({ def: { k: 'v', n: 'volume', min: 0, max: 1, d: .8, u: '%', c: 2 }, get: () => ear.volume ?? .8, set: (v) => ear.setVolume(v) })) }] : now === 'usb' || now === 'tab' ? ['-', { el: h('.pad', { title: 'Utile si le public n’écoute que l’onglet partagé. Sinon tu l’entendrais deux fois.' }, toggle('faire sortir le son par cette page', ear.monitor, (v) => ear.setMonitor(v)), ear.late !== null && h('p.note.late', null, `retard de l’écoute : ${Math.round(ear.late * 1000)} ms`, ear.late > LATE && '. C’est beaucoup : débranche et rebranche le câble, ou ferme les programmes lourds.')) }] : [];
   menu(anchor, [item('usb', 'usb'), item('tab', 'wave'), item('file', 'folder', async () => { const [f] = await pickFiles('audio/*'); if (f) open('file', f); }), item('demo', 'play'), item('mime', 'eye'), ...devices, ...loud], { width: 390 });
 }
 
@@ -45,8 +47,13 @@ const said = (list, v) => list.find(([k]) => k === v)?.[1];
 const BARS = [[.25, 'un temps'], [.5, '2 temps'], [1, '1 mesure'], [2, '2 mesures'], [4, '4 mesures'], [8, '8 mesures']];
 export function sceneCell(sc, i, w = 224, hh = 132, more = true) {
   const A = aspect(), k = Math.min(w / A, hh), cw = Math.round(k * A), ch = Math.round(k), on = S.project.at === i;
-  return h('button.scene', { type: 'button', class: on ? 'on' : '', 'aria-pressed': String(on), 'aria-label': `Scène ${i + 1}, ${sc.name}`, onclick: () => { go(i); }, oncontextmenu: (e) => { if (!more) return; e.preventDefault(); sceneMenu(sc, i, e.currentTarget); } }, h('span.pic', null, thumbs.of(`s:${more ? '' : 'live:'}${sc.id}`, cw, ch, scenePicture(sc), { rate: 8, boost: 1.8 })), h('span.nm', null, h('span', null, sc.name), h('span', null, String(i + 1))));
+  const el = h('button.scene', { type: 'button', 'data-id': sc.id, class: on ? 'on' : '', 'aria-pressed': String(on), 'aria-label': `Scène ${i + 1}, ${sc.name}`, onclick: () => { go(i); }, oncontextmenu: (e) => { if (!more) return; e.preventDefault(); sceneMenu(sc, i, e.currentTarget); } }, h('span.pic', null, thumbs.of(`s:${more ? '' : 'live:'}${sc.id}`, cw, ch, scenePicture(sc), { rate: 8, boost: 1.8 })), h('span.nm', null, h('span', null, sc.name), h('span', null, String(i + 1)))); if (more) takes(el, () => sceneInHand(sc)); return el;
 }
+// taken by hand: among the others; the one on show stays on show
+const sceneInHand = (sc) => ({
+  name: sc.name, scroll: () => scenes.querySelector('.row'), over: (e) => { const r = scenes.getBoundingClientRect(); return e.clientY > r.top - 40 && e.clientX > r.left - 40 ? between(scenes.querySelectorAll('.scene[data-id]'), e, { row: true }) : null; },
+  drop: ({ id, after }) => { const L = S.project.scenes, o = L.find((s) => s.id === sc.id), next = o && put(L, o, id, after); if (next) edit((p) => { const on = p.scenes[p.at]; p.scenes = next; p.at = next.indexOf(on); }); },
+});
 export function render() {
   const p = S.project; if (!p) return; const at = scenes.querySelector('.row')?.scrollLeft || 0;
   const change = button([h('span.n', null, 'change '), said(CHANGES, p.change)], () => menu(change, CHANGES.map(([k, t]) => ({ text: t, on: p.change === k, do: () => edit((q) => { q.change = k; }) })))), pass = button([h('span.n', null, 'passage '), PASSAGES[p.passage.kind] + (p.passage.kind === 4 ? '' : `, ${said(BARS, p.passage.bars) || p.passage.bars}`)], () => menu(pass, [...PASSAGES.map((t, i) => ({ text: t, on: p.passage.kind === i, do: () => edit((q) => { q.passage.kind = i; }) })), '-', ...BARS.map(([k, t]) => ({ text: 'en ' + t, on: p.passage.bars === k, do: () => edit((q) => { q.passage.bars = k; }) }))]));
@@ -54,7 +61,7 @@ export function render() {
   scenes.replaceChildren(h('header', null, h('h2', null, 'scènes'), change, pass, S.project.scenes.length > 1 && iconButton('dots', 'Régler cette scène', (e) => sceneMenu(scene(), p.at, e.currentTarget))), h('.row', null, ...p.scenes.map((s, i) => sceneCell(s, i)), plus)); scenes.querySelector('.row').scrollLeft = at; thumbs.clear();
 }
 for (const e of ['project', 'edit']) on(e, render);
-on('scene', () => { render(); const l = scene().layers; if (!l.some((x) => x.id === S.layer)) select(l.at(-1)?.id || null); scenes.querySelector('.scene.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
+on('scene', () => { render(); const l = scene().layers; if (S.layer && !l.some((x) => x.id === S.layer)) select(l.at(-1)?.id || null); scenes.querySelector('.scene.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
 
 // ---- what it says about the sound
 function sayEar() { label.textContent = ear.asleep ? 'touche la page' : ear.label; source.firstChild.replaceWith(icon(ear.src === 'usb' ? 'usb' : ear.src === 'mime' ? 'eye' : 'wave')); source.classList.toggle('warn', !!ear.error || ear.asleep); source.title = ear.error || SOURCES[ear.src].help; free.hidden = !ear.tap; }
@@ -75,9 +82,22 @@ export const setFrozen = (on) => { freeze.replaceChildren(icon(on ? 'play' : 'pa
 
 // ---- the red cable between what is heard and the setting it moves
 const NS = 'http://www.w3.org/2000/svg', cable = document.createElementNS(NS, 'svg'); cable.id = 'cable'; cable.setAttribute('aria-hidden', 'true'); document.body.append(cable);
+const link = (x0, y0, x1, y1, path) => { cable.innerHTML = `<path d="${path}"/><circle cx="${x0}" cy="${y0}" r="4.5"/><circle cx="${x1}" cy="${y1}" r="4.5"/>`; };
 export function drawCable() {
   const spec = document.querySelector('#panel .spec'), w = S.wire && (() => { const l = scene().layers.find((x) => x.id === S.layer), o = l?.fx.find((f) => f.id === S.wire.id) || l; return o?.w[S.wire.k]; })(); for (const e of names.children) e.classList.toggle('on', !!w && e.dataset.k === w.src);
   const row = w && names.querySelector(`[data-k="${w.src}"]`); if (!spec || !row || !row.offsetParent || !spec.offsetParent || innerWidth < 1000) return cable.replaceChildren();
-  const a = trails.getBoundingClientRect(), r = row.getBoundingClientRect(), b = spec.getBoundingClientRect(), x0 = a.right + 4, y0 = r.top + r.height / 2, x1 = b.left - 2, y1 = b.top + b.height / 2, xm = x1 - 18, yb = a.top - 60; cable.innerHTML = `<path d="M${x1} ${y1}C${x1 - 40} ${y1 + 30} ${xm + 10} ${yb - 180} ${xm - 10} ${yb - 20}C${xm - 40} ${yb + 60} ${x0 + 160} ${y0 - 80} ${x0} ${y0}"/><circle cx="${x0}" cy="${y0}" r="4.5"/><circle cx="${x1}" cy="${y1}" r="4.5"/>`;
+  const a = trails.getBoundingClientRect(), r = row.getBoundingClientRect(), b = spec.getBoundingClientRect(), x0 = a.right + 4, y0 = r.top + r.height / 2, x1 = b.left - 2, y1 = b.top + b.height / 2, xm = x1 - 18, yb = a.top - 60; link(x0, y0, x1, y1, `M${x1} ${y1}C${x1 - 40} ${y1 + 30} ${xm + 10} ${yb - 180} ${xm - 10} ${yb - 20}C${xm - 40} ${yb + 60} ${x0 + 160} ${y0 - 80} ${x0} ${y0}`);
 }
+// a sound taken by its name, its cable in the hand: let go on a setting, an effect or a layer, that one follows it
+const soundInHand = (k) => ({
+  name: SRC[k].name, end: drawCable,
+  over: (e) => {
+    const { clientX: x, clientY: y } = e, r = names.querySelector(`[data-k="${k}"]`).getBoundingClientRect(), x0 = r.right + 2, y0 = r.top + r.height / 2; link(x0, y0, x, y, `M${x0} ${y0}C${x0 + Math.abs(x - x0) * .4 + 40} ${y0} ${x - (x - x0) * .15} ${y + (y0 - y) * .6 + 40} ${x} ${y}`);
+    const at = document.elementFromPoint(x, y), c = at?.closest('#panel .corde'), l = at?.closest('#layers :is(.lrow, .fxrow)[data-id]'); return c?.key ? { into: c, key: c.key } : l ? { into: l, row: l.dataset.id } : null;
+  },
+  drop: ({ key, row }) => {
+    if (key) { const o = fxNow() || layerNow(), [id, s] = key.split('.'); if (o?.id === id) plug(o, s, k); return; }
+    const o = scene().layers.flatMap((l) => [l, ...l.fx]).find((x) => x.id === row); if (o) follow(o, k);
+  },
+});
 for (const e of ['wire', 'edit', 'select', 'project', 'scene', 'size']) on(e, () => requestAnimationFrame(drawCable)); addEventListener('resize', drawCable);

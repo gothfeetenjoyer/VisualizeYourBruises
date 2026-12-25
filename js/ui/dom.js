@@ -27,11 +27,12 @@ const PATHS = {
   erase: 'M3 12l7.500-7.500 4 4L8.500 14.500H5.500zM7 8l4 4', crop: 'M5 2v11h11M2 5h11v11', fit: 'M3 6V3h3M12 3h3v3M15 12v3h-3M6 15H3v-3', mirror: 'M9 2.500v13M7 5L2.500 13.500H7zM11 5l4.500 8.500H11z', drop: 'M9 2.500S4.500 7.500 4.500 11a4.500 4.500 0 0 0 9 0C13.500 7.500 9 2.500 9 2.500z',
   image: 'M2.500 3.500h13v11h-13zM3 13l4-4 3.500 3.500 2-1.500 3 2.500', film: 'M2.500 4h13v10h-13zM6 4v10M12 4v10M2.500 7.500H6M2.500 10.500H6M12 7.500h3.500M12 10.500h3.500', camera: 'M2 5.500h9v7H2zM11 8l5-2.500v7L11 10', word: 'M3.500 5V3.500h11V5M9 3.500v11M7 14.500h4', pen: 'M3 15l1-4 8-8 3 3-8 8zM10.500 4.500l3 3',
   wave: 'M2 9q1.750-7 3.500 0t3.500 0 3.500 0 3.500 0', tab: 'M2 5.500h14v9H2zM2 5.500v-2.500h6v2.500', screen: 'M2 3.500h14v9H2zM6.500 15.500h5M9 12.500v3', loop: 'M4 11V8.500a3 3 0 0 1 3-3h7M11.500 3L14 5.500 11.500 8M14 7v2.500a3 3 0 0 1-3 3H4M6.500 15L4 12.500 6.500 10', folder: 'M2.500 14.500v-11h4.500l1.500 2h7v9z',
+  grip: 'M6.500 4h.01M11.500 4h.01M6.500 9h.01M11.500 9h.01M6.500 14h.01M11.500 14h.01', lock: 'M4 8.500h10v6.500H4zM6 8.500V6a3 3 0 0 1 6 0v2.500', copy: 'M6.500 6.500V3H15v8.500h-3.500M3 6.500h8.500V15H3z',
   search: 'M8 3a5 5 0 1 0 0 10A5 5 0 0 0 8 3M11.500 11.500L15.500 15.500', full: 'M3 7V3h4M11 3h4v4M15 11v4h-4M7 15H3v-4', dots: 'M4 9h.01M9 9h.01M14 9h.01', layers: 'M9 3l6.500 3.500L9 10 2.500 6.500zM3.500 10L9 13l5.500-3M3.500 12.500L9 15.500l5.500-3', sound: 'M3 11V7M6 13V5M9 15.500v-13M12 12.500v-7M15 10.500v-3', knobs: 'M3 5h7M13 5h2M3 9h2M8 9h7M3 13h6M12 13h3M11.500 3.500v3M6.500 7.500v3M10.500 11.500v3', all: 'M2.500 2.500h9v9h-9zM6.500 14v1.500h9v-9H14',
 };
 export function icon(name, size = 18, solid = false) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  for (const [k, v] of Object.entries({ width: size, height: size, viewBox: '0 0 18 18', fill: solid ? 'currentColor' : 'none', stroke: 'currentColor', 'stroke-width': name === 'dots' ? 2.4 : 1.3, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', 'aria-hidden': 'true' })) s.setAttribute(k, v);
+  for (const [k, v] of Object.entries({ width: size, height: size, viewBox: '0 0 18 18', fill: solid ? 'currentColor' : 'none', stroke: 'currentColor', 'stroke-width': name === 'dots' || name === 'grip' ? 2.4 : 1.3, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', 'aria-hidden': 'true' })) s.setAttribute(k, v);
   s.innerHTML = `<path d="${PATHS[name]}"/>`; return s;
 }
 // the little bars that say: this follows the sound

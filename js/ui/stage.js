@@ -24,12 +24,12 @@ over.append(grid, gv, gh, rect, ring); gv.hidden = gh.hidden = ring.hidden = tru
 const px = (b) => ({ x: (b.x / aspect() + .5) * W, y: (.5 - b.y) * H, w: b.w * H, h: b.h * H, r: b.r });
 export function box() {
   const l = layerNow(), full = !l || ['motif', 'all', 'camera'].includes(l.type) && l.p.taille === 1 && !l.p.x && !l.p.y; rect.hidden = !l || full || S.tool !== 'move' && S.tool !== 'crop' || !l.on; over.dataset.tool = S.tool; if (rect.hidden) return;
-  const b = px(engine.boxOf(S.tool === 'crop' ? { ...l, ...S.cropBox } : l, aspect())); Object.assign(rect.style, { left: b.x + 'px', top: b.y + 'px', width: b.w + 'px', height: b.h + 'px', transform: `translate(-50%, -50%) rotate(${b.r}deg)` }); name.textContent = l.name; rect.classList.toggle('crop', S.tool === 'crop');
+  const b = px(engine.boxOf(S.tool === 'crop' ? { ...l, ...S.cropBox } : l, aspect())); Object.assign(rect.style, { left: b.x + 'px', top: b.y + 'px', width: b.w + 'px', height: b.h + 'px', transform: `translate(-50%, -50%) rotate(${b.r}deg)` }); rect.classList.toggle('locked', !!l.lock); name.textContent = l.name; rect.classList.toggle('crop', S.tool === 'crop');
 }
 // is this place of the picture (in pixels of the frame) on the layer?
 function inside(l, x, y) { const b = px(engine.boxOf(l, aspect())), a = -b.r * rad, dx = x - b.x, dy = y - b.y; return Math.abs(dx * Math.cos(a) - dy * Math.sin(a)) <= b.w / 2 && Math.abs(dx * Math.sin(a) + dy * Math.cos(a)) <= b.h / 2; }
 function under_(x, y) {
-  const L = [...scene().layers].reverse().filter((l) => l.on && l.type !== 'all'), now = layerNow(); if (now?.on && now.type !== 'motif' && now.type !== 'all' && inside(now, x, y)) return now;
+  const L = [...scene().layers].reverse().filter((l) => l.on && l.type !== 'all' && !l.lock), now = layerNow(); if (now?.on && !now.lock && now.type !== 'motif' && now.type !== 'all' && inside(now, x, y)) return now;
   return L.find((l) => l.type !== 'motif' && inside(l, x, y)) || L.find((l) => l.type === 'motif') || null;
 }
 
@@ -44,8 +44,8 @@ const snap = (v, to, d) => (Math.abs(v - to) < d ? to : v);
 over.addEventListener('pointerdown', (e) => {
   if (e.button || !S.project) return; const [x, y] = where(e); hands.set(e.pointerId, [x, y]); over.setPointerCapture(e.pointerId); e.preventDefault(); document.activeElement?.blur?.();
   if (S.tool === 'draw' || S.tool === 'erase') return brushDown(e, x, y); if (S.tool === 'crop') return cropDown(e, x, y);
-  const now = layerNow(); if (hands.size === 2 && now) return twoStart(now);
-  const c = e.target.dataset?.c; if (c && now) return start(now, c === 'rot' ? 'turn' : 'size', x, y);
+  const now = layerNow(); if (hands.size === 2 && now && !now.lock) return twoStart(now);
+  const c = e.target.dataset?.c; if (c && now && !now.lock) return start(now, c === 'rot' ? 'turn' : 'size', x, y);
   const l = under_(x, y); if (!l) return select(null); if (l.id !== S.layer || S.fx) select(l.id); start(l, 'move', x, y);
 });
 over.addEventListener('pointermove', (e) => {
@@ -58,7 +58,11 @@ over.addEventListener('pointermove', (e) => {
 });
 const up = (e) => { hands.delete(e.pointerId); if (S.tool === 'draw' || S.tool === 'erase') return brushUp(); if (S.tool === 'crop') return cropUp(); if (g?.mode === 'two' && hands.size === 1) return; if (g?.moved) emit('settled'); g = null; gv.hidden = gh.hidden = true; };
 over.addEventListener('pointerup', up); over.addEventListener('pointercancel', up);
-over.addEventListener('wheel', (e) => { const l = layerNow(); if (!l || S.tool !== 'move' || l.type === 'all') return; e.preventDefault(); edit(() => { l.p.taille = clamp(l.p.taille * Math.exp(-e.deltaY * (e.deltaMode ? .03 : .0012)), .02, 6); }, { key: 'wheel' + l.id, quiet: true }); box(); emit('settled'); }, { passive: false });
+over.addEventListener('wheel', (e) => { const l = layerNow(); if (!l || l.lock || S.tool !== 'move' || l.type === 'all') return; e.preventDefault(); edit(() => { l.p.taille = clamp(l.p.taille * Math.exp(-e.deltaY * (e.deltaMode ? .03 : .0012)), .02, 6); }, { key: 'wheel' + l.id, quiet: true }); box(); emit('settled'); }, { passive: false });
+// a click where there is nothing, around the picture or in the bars: nothing is selected any more. Never the end of a drag begun elsewhere
+const EMPTY = '#atelier :is(#stage, #under, #layers, #layers :is(header, footer, .list, .lay, .fxs, .empty), #sound, #sound :is(.transport, .gap, .lower, .heard, .scenes, header, .row))'; let pressed = null;
+addEventListener('pointerdown', (e) => { pressed = e.target; }, true);
+addEventListener('click', (e) => { if (e.target === pressed && e.target.matches?.(EMPTY) && S.project && S.tool === 'move') select(null); });
 over.addEventListener('dblclick', () => { const l = layerNow(); if (l?.type === 'word') { S.tab = 'mot'; emit('select'); document.querySelector('#panel textarea')?.focus(); } });
 
 /* ---------- tools ---------- */
@@ -129,10 +133,15 @@ function cropSet() {
 }
 
 // ---- taking the background away in one go
-export function cutNow(l, on, reach = l.reach ?? .3) {
-  if (!on) return edit(() => { l.cut = null; }); const m = media.get(l.media); if (!m) return;
+// the mask for it, how far it reaches, and how much of the picture goes; null while the picture is not there
+export function cutting(l, reach = l.reach ?? .3) {
+  const m = media.get(l.media); if (!m) return null;
   let { canvas: c, gone } = cutOut(m.source, m.w, m.h, { reach }); if (!l.cut) for (const r of [.2, .12, .06]) { if (gone < .9) break; ({ canvas: c, gone } = cutOut(m.source, m.w, m.h, { reach: reach = r })); } // the first time: less, if all of it goes
-  const id = media.made(c, 'masque'); edit(() => { l.cut = id; l.reach = reach; });
+  return { cut: media.made(c, 'masque'), reach, gone };
+}
+export function cutNow(l, on, reach) {
+  if (!on) return edit(() => { l.cut = null; }); const made = cutting(l, reach); if (!made) return; const { gone } = made;
+  edit(() => { l.cut = made.cut; l.reach = made.reach; });
   if (gone < .03) toast('Je ne trouve pas de fond uni autour. Monte « jusqu’où enlever », ou prends la gomme.', { time: 6000 }); else if (gone > .92) toast('Presque tout est parti. Baisse « jusqu’où enlever ».', { time: 6000 });
 }
 
