@@ -131,7 +131,8 @@ function cropSet() {
 // ---- taking the background away in one go
 export function cutNow(l, on, reach = l.reach ?? .3) {
   if (!on) return edit(() => { l.cut = null; }); const m = media.get(l.media); if (!m) return;
-  const { canvas: c, gone } = cutOut(m.source, m.w, m.h, { reach }), id = media.made(c, 'masque'); edit(() => { l.cut = id; l.reach = reach; });
+  let { canvas: c, gone } = cutOut(m.source, m.w, m.h, { reach }); if (!l.cut) for (const r of [.2, .12, .06]) { if (gone < .9) break; ({ canvas: c, gone } = cutOut(m.source, m.w, m.h, { reach: reach = r })); } // the first time: less, if all of it goes
+  const id = media.made(c, 'masque'); edit(() => { l.cut = id; l.reach = reach; });
   if (gone < .03) toast('Je ne trouve pas de fond uni autour. Monte « jusqu’où enlever », ou prends la gomme.', { time: 6000 }); else if (gone > .92) toast('Presque tout est parti. Baisse « jusqu’où enlever ».', { time: 6000 });
 }
 

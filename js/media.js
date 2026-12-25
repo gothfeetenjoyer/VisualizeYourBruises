@@ -95,7 +95,10 @@ export function cutOut(source, w, h, { reach = .3, seeds = null, mask = null } =
     // the colours most of the border is made of: what only touches it somewhere stays
     const edge = []; for (let i = 0; i < W; i++) edge.push(i, (H - 1) * W + i); for (let j = 1; j < H - 1; j++) edge.push(j * W, j * W + W - 1);
     for (const i of edge) { if (p[4 * i + 3] < 40) { push(i); continue; } const r = refs.find((q) => far(i, q[0] / q[3], q[1] / q[3], q[2] / q[3]) < T * .8); if (r) { r[0] += p[4 * i]; r[1] += p[4 * i + 1]; r[2] += p[4 * i + 2]; r[3]++; r[4].push(i); } else if (refs.length < 24) refs.push([p[4 * i], p[4 * i + 1], p[4 * i + 2], 1, [i]]); }
-    refs.sort((a, b) => b[3] - a[3]); const big = refs.filter((q, i) => i === 0 || q[3] > edge.length * .14); refs.length = 0; for (const q of big) { refs.push([q[0] / q[3], q[1] / q[3], q[2] / q[3]]); q[4].forEach(push); }
+    refs.sort((a, b) => b[3] - a[3]); let big = refs.filter((q, i) => i === 0 || q[3] > edge.length * .14); refs.length = 0;
+    // several: a colour with more of it in the middle than around is the subject touching the border, not what is behind it
+    if (big.length > 1) { const there = big.map((q) => { let n = 0, all = 0; for (let y = Math.round(H * .3); y < H * .7; y += 2) for (let u = Math.round(W * .3); u < W * .7; u += 2) { all++; if (far(y * W + u, q[0] / q[3], q[1] / q[3], q[2] / q[3]) < T * 1.5) n++; } return q[3] / edge.length - n / all; }), most = Math.max(...there); big = big.filter((q, i) => there[i] > 0 || there[i] === most); }
+    for (const q of big) { refs.push([q[0] / q[3], q[1] / q[3], q[2] / q[3]]); q[4].forEach(push); }
   }
   const joins = (i, from) => p[4 * i + 3] < 40 || (far(i, p[4 * from], p[4 * from + 1], p[4 * from + 2]) < near && refs.some((q) => far(i, q[0], q[1], q[2]) < T * 1.5));
   while (head < tail) { const i = queue[head++], X = i % W, Y = (i / W) | 0; out[i] = 0; if (X && !seen[i - 1] && joins(i - 1, i)) push(i - 1); if (X < W - 1 && !seen[i + 1] && joins(i + 1, i)) push(i + 1); if (Y && !seen[i - W] && joins(i - W, i)) push(i - W); if (Y < H - 1 && !seen[i + W] && joins(i + W, i)) push(i + W); }
