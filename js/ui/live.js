@@ -16,7 +16,7 @@ export const stagehand = {
   step(dt) { const to = this.dark ? 1 : 0; this.black += Math.sign(to - this.black) * Math.min(Math.abs(to - this.black), dt / .3); return this.black; },
 };
 
-const box = document.getElementById('live'); let idle = 0, lock = null, whole = false; // whole: the stage has had the full screen
+const box = document.getElementById('live'); let idle = 0, lock = null, whole = false, back = -1e9; // whole: the stage has had the full screen; back: when the player last came back to this tab
 function bar() {
   if (!stagehand.live) return; const strip = h('.row', null, S.project.scenes.map((s, i) => sceneCell(s, i, 224, 132, false)));
   const depth = corde({ def: { k: 'depth', n: 'intensité', min: 0, max: 1.5, d: 1, u: '%', c: 1 }, get: () => wires.depth, set: (v) => { wires.depth = v; } });
@@ -30,8 +30,9 @@ export function enter(full = true) {
 }
 export function leave() { if (!stagehand.live) return; stagehand.live = whole = false; delete document.body.dataset.live; stagehand.dark = false; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); if (!stagehand.win) { lock?.release().catch(() => {}); lock = null; } box.replaceChildren(); document.body.classList.remove('still'); place(); emit('quality'); }
 // escape leaves the stage; going to another tab ends the full screen too, but there the picture stays alone: that tab may be shared
-document.addEventListener('fullscreenchange', () => { if (document.fullscreenElement) { whole = stagehand.live; return; } if (whole) setTimeout(() => { if (whole && !document.fullscreenElement && document.hasFocus() && !document.hidden) leave(); }, 150); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && (stagehand.live || stagehand.win)) wake(); });
+document.addEventListener('fullscreenchange', () => { if (document.fullscreenElement) { whole = stagehand.live; return; } if (whole) setTimeout(() => { if (!whole || document.fullscreenElement) return; whole = false; if (document.hasFocus() && !document.hidden && performance.now() - back > 1500) leave(); }, 150); });
+addEventListener('focus', () => { back = performance.now(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) return; back = performance.now(); if (stagehand.live || stagehand.win) wake(); });
 const still = () => { clearTimeout(idle); if (!stagehand.live) return; if (document.hasFocus() && box.matches(':hover')) idle = setTimeout(still, 1000); else document.body.classList.add('still'); };
 function show() { document.body.classList.remove('still'); clearTimeout(idle); idle = setTimeout(still, 2600); }
 addEventListener('blur', still); document.addEventListener('visibilitychange', still); // gone to play: nothing but the picture
