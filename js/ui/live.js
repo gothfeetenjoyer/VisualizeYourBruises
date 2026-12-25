@@ -16,20 +16,25 @@ export const stagehand = {
   step(dt) { const to = this.dark ? 1 : 0; this.black += Math.sign(to - this.black) * Math.min(Math.abs(to - this.black), dt / .3); return this.black; },
 };
 
-const box = document.getElementById('live'); let idle = 0, lock = null;
+const box = document.getElementById('live'); let idle = 0, lock = null, whole = false; // whole: the stage has had the full screen
 function bar() {
   if (!stagehand.live) return; const strip = h('.row', null, S.project.scenes.map((s, i) => sceneCell(s, i, 224, 132, false)));
   const depth = corde({ def: { k: 'depth', n: 'intensité', min: 0, max: 1.5, d: 1, u: '%', c: 1 }, get: () => wires.depth, set: (v) => { wires.depth = v; } });
   box.replaceChildren(strip, depth, h('.acts', null, button('noir', () => stagehand.blackout(), { cls: 'line' + (stagehand.dark ? ' on' : ''), hint: 'N' }), button('figer', () => stagehand.freeze(), { cls: 'line' + (stagehand.hold ? ' on' : ''), hint: 'espace' }), button('sortir (échap)', () => leave(), { cls: 'red' }))); thumbs.clear();
 }
 const wake = async () => { try { lock = await navigator.wakeLock?.request('screen'); } catch { /* refused */ } };
-export function enter() {
-  if (stagehand.live) return; stagehand.live = true; document.body.dataset.live = ''; bar(); show(); place(); wake(); document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {}); emit('quality');
+// full: over the whole screen; else in its tab, to be shared from there
+export function enter(full = true) {
+  if (stagehand.live) return; stagehand.live = true; document.body.dataset.live = ''; bar(); show(); place(); wake(); emit('quality');
+  if (full) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {}); else toast('Partage cet onglet, puis va où tu veux : l’image continue. Échap pour revenir à l’atelier.', { time: 7000 });
 }
-export function leave() { if (!stagehand.live) return; stagehand.live = false; delete document.body.dataset.live; stagehand.dark = false; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); if (!stagehand.win) { lock?.release().catch(() => {}); lock = null; } box.replaceChildren(); document.body.classList.remove('still'); place(); emit('quality'); }
-document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && stagehand.live) leave(); });
+export function leave() { if (!stagehand.live) return; stagehand.live = whole = false; delete document.body.dataset.live; stagehand.dark = false; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); if (!stagehand.win) { lock?.release().catch(() => {}); lock = null; } box.replaceChildren(); document.body.classList.remove('still'); place(); emit('quality'); }
+// escape leaves the stage; going to another tab ends the full screen too, but there the picture stays alone: that tab may be shared
+document.addEventListener('fullscreenchange', () => { if (document.fullscreenElement) { whole = stagehand.live; return; } if (whole) setTimeout(() => { if (whole && !document.fullscreenElement && document.hasFocus() && !document.hidden) leave(); }, 150); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && (stagehand.live || stagehand.win)) wake(); });
-function show() { document.body.classList.remove('still'); clearTimeout(idle); idle = setTimeout(() => { if (stagehand.live && !box.matches(':hover')) document.body.classList.add('still'); }, 2600); }
+const still = () => { clearTimeout(idle); if (!stagehand.live) return; if (document.hasFocus() && box.matches(':hover')) idle = setTimeout(still, 1000); else document.body.classList.add('still'); };
+function show() { document.body.classList.remove('still'); clearTimeout(idle); idle = setTimeout(still, 2600); }
+addEventListener('blur', still); document.addEventListener('visibilitychange', still); // gone to play: nothing but the picture
 for (const e of ['pointermove', 'pointerdown', 'keydown']) addEventListener(e, () => stagehand.live && show(), { passive: true });
 on('scene', bar); on('project', bar);
 

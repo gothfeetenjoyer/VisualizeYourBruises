@@ -20,17 +20,17 @@ Un atelier libre et gratuit pour faire bouger tes images avec le son, dans le na
 La page n'utilise **jamais le MIDI**. Elle écoute seulement l'entrée audio USB, donc « mes sets » garde le MIDI du FM-1 pour lui.
 
 1. Branche le FM-1 en USB et ouvre « mes sets » comme d'habitude.
-2. Ouvre l'atelier dans un autre onglet. En bas à gauche, choisis « FM-1 en USB » comme son et autorise le micro. La page s'en souvient la fois d'après.
-3. Clique sur « exporter », puis « fenêtre à part ». C'est cette fenêtre que tu partages : on n'y voit que l'image.
+2. Ouvre l'atelier dans un deuxième onglet. En bas à gauche, choisis « FM-1 en USB » comme son et autorise le micro. La page s'en souvient la fois d'après.
+3. Clique sur « exporter », puis « cet onglet » : il ne reste que l'image. Partage cet onglet, puis retourne sur « mes sets ». L'image continue de bouger tant que l'onglet est partagé.
 
-Garde la fenêtre partagée visible à l'écran, même en petit : un navigateur arrête de dessiner ce qui est entièrement caché.
+Pour un projecteur ou un deuxième écran, prends plutôt « fenêtre à part » et garde cette fenêtre visible : un navigateur arrête de dessiner ce qui est entièrement caché.
 
 ## Raccourcis
 
 | touche | ce qu'elle fait |
 | --- | --- |
 | 1 à 9 | aller à une scène |
-| P | plein écran, en scène |
+| P | en scène : l'image seule, en plein écran |
 | N | noir |
 | espace | figer l'image |
 | T | taper le tempo |
