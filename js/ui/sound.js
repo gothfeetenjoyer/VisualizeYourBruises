@@ -7,16 +7,18 @@ import { clone, scene as newScene, uid } from '../model.js';
 import { aspect, ear, scenePicture, thumbs, wires } from '../core.js';
 import { CHANGES, go } from '../player.js';
 import { corde } from './corde.js';
+import { SRC } from '../audio/wires.js';
 import { copyOf } from './layers.js';
 import { pickFiles } from './files.js';
 import { film, filmNow } from './export.js';
 import { stagehand } from './live.js';
 
-const box = document.getElementById('sound'), ROWS = [['kick', 'kick'], ['bass', 'basse'], ['voice', 'voix'], ['air', 'aigus']];
+const box = document.getElementById('sound'), ROWS = ['kick', 'bass', 'acid', 'air', 'clap', 'voice'];
 const meter = h('span.meter', { 'aria-hidden': 'true' }, Array.from({ length: 10 }, () => h('i'))), label = h('span.src'), time = h('span.time'), bpm = h('span.bpm'), tap = button('taper', () => ear.tapNow(), { hint: 'Tape en rythme pour donner le tempo' }), free = button('auto', () => ear.untap(), { hint: 'Revenir au tempo entendu' });
 const source = h('button.line.source', { type: 'button', 'aria-haspopup': 'menu', onclick: () => (source.getAttribute('aria-expanded') === 'true' ? closeMenu() : openSources(source)) }, icon('usb'), label, meter, icon('down', 14));
 const freeze = iconButton('pause', 'Figer l’image (espace)', () => stagehand.freeze()), rec = iconButton('rec', 'Filmer', () => filmNow(), { solid: true, cls: 'rec' });
-const trails = h('canvas.trails', { width: 712, height: 248, role: 'img', 'aria-label': 'Ce que la page entend : kick, basse, voix et aigus' }), names = h('.names', null, ROWS.map(([k, n]) => h('span', { 'data-k': k }, n)));
+const trails = h('canvas.trails', { width: 712, height: 252, role: 'img', 'aria-label': 'Ce que la page entend : kick, basse, acide, charleys, clap et voix' });
+const names = h('.names', null, ROWS.map((k) => h('button', { type: 'button', 'data-k': k, 'aria-haspopup': 'menu', title: `Régler comment la page entend ${SRC[k].say}`, onclick: (e) => openSens(k, e.currentTarget) }, SRC[k].name)));
 const scenes = h('.scenes');
 box.append(h('.transport', null, freeze, rec, time, source, bpm, h('span.unit', null, 'BPM'), tap, free, h('span.gap')), h('.lower', null, h('.heard', null, names, trails), scenes));
 
@@ -26,6 +28,11 @@ export function openSources(anchor) {
   const devices = now === 'usb' && ear.devices.length > 1 ? ['-', { title: 'l’entrée écoutée' }, ...ear.devices.map((d) => ({ text: d.label.replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)/i, '') || 'entrée audio', on: d.deviceId === ear.device, do: () => open('usb', d.deviceId) }))] : [];
   const loud = now === 'file' || now === 'demo' ? ['-', { el: h('.pad', null, corde({ def: { k: 'v', n: 'volume', min: 0, max: 1, d: .8, u: '%', c: 2 }, get: () => ear.volume ?? .8, set: (v) => ear.setVolume(v) })) }] : now === 'usb' || now === 'tab' ? ['-', { el: h('.pad', { title: 'Utile si le public n’écoute que l’onglet partagé. Sinon tu l’entendrais deux fois.' }, toggle('faire sortir le son par cette page', ear.monitor, (v) => ear.setMonitor(v))) }] : [];
   menu(anchor, [item('usb', 'usb'), item('tab', 'wave'), item('file', 'folder', async () => { const [f] = await pickFiles('audio/*'); if (f) open('file', f); }), item('demo', 'play'), item('mime', 'eye'), ...devices, ...loud], { width: 390 });
+}
+
+// how easily one of the sounds is heard
+function openSens(k, anchor) {
+  menu(anchor, [{ title: `entendre ${SRC[k].say}` }, { el: h('.pad', null, corde({ def: { k, n: 'sensibilité', min: 0, max: 1, d: .5, u: '%', c: 1 }, get: () => ear.sens[k] ?? .5, set: (v) => ear.setSens(k, v) }), h('p.note', null, 'Monte si la page en rate. Baisse si elle en voit là où il n’y en a pas.')) }], { width: 300 });
 }
 
 // ---- the scenes
@@ -58,10 +65,10 @@ export function tick() {
   const filming = film.on, s = filming ? film.time : ear.src === 'file' && ear.player ? ear.player.currentTime : null, a = s === null ? '' : clock(s); if (a !== shownT) { shownT = a; time.textContent = a; time.hidden = !a; } rec.classList.toggle('on', filming);
   const b = ear.tempo ? String(Math.round(ear.tempo)) : '--'; if (b !== shownB) { shownB = b; bpm.textContent = b; } if (!box.offsetParent && document.body.dataset.tab !== 'son') return;
   const v = Math.min(1, ear.lv[3]) * 10; for (let i = 0; i < 10; i++) meter.children[i].style.opacity = i < v ? 1 : .22; if (n++ % 2) return;
-  const W = trails.width, H = trails.height, x = trails.getContext('2d'), rh = H / 4; x.clearRect(0, 0, W, H);
-  ROWS.forEach(([k], r) => {
-    const t = ear.trail[k], y = r * rh + rh / 2, m = 90, st = W / m; x.fillStyle = 'rgba(174,163,157,.5)'; for (let i = 0; i < W; i += 14) x.fillRect(i, y - 22, 4, 1.5);
-    for (let i = 0; i < m; i++) { let v = 0, hit = 0; for (let j = 0; j < 2; j++) { const q = t[i * 2 + j]; if (q < 0) { hit = 1; v = Math.max(v, -q - 1, .9); } else v = Math.max(v, q); } const al = .35 + .6 * i / m, hh = Math.max(2, Math.min(1, v) * 48); x.fillStyle = hit ? `rgba(211,35,43,${.45 + .55 * i / m})` : `rgba(239,231,224,${al})`; x.fillRect(i * st, y - (hit ? 27 : hh / 2), hit ? 5 : 4, hit ? 54 : hh); }
+  const W = trails.width, H = trails.height, x = trails.getContext('2d'), rh = H / ROWS.length; x.clearRect(0, 0, W, H);
+  ROWS.forEach((k, r) => {
+    const t = ear.trail[k], y = r * rh + rh / 2, m = 90, st = W / m; x.fillStyle = 'rgba(174,163,157,.5)'; for (let i = 0; i < W; i += 14) x.fillRect(i, y + 18, 4, 1.5);
+    for (let i = 0; i < m; i++) { let v = 0, hit = 0; for (let j = 0; j < 2; j++) { const q = t[i * 2 + j]; if (q < 0) { hit = 1; v = Math.max(v, -q - 1, .9); } else v = Math.max(v, q); } const al = .35 + .6 * i / m, hh = Math.max(2, Math.min(1, v) * 34); x.fillStyle = hit ? `rgba(211,35,43,${.45 + .55 * i / m})` : `rgba(239,231,224,${al})`; x.fillRect(i * st, y - (hit ? 18 : hh / 2), hit ? 5 : 4, hit ? 36 : hh); }
   });
 }
 export const setFrozen = (on) => { freeze.replaceChildren(icon(on ? 'play' : 'pause', 18, on)); freeze.title = on ? 'Remettre en mouvement (espace)' : 'Figer l’image (espace)'; freeze.setAttribute('aria-label', freeze.title); };

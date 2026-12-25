@@ -34,7 +34,8 @@ export function mime(t0, t1, out) {
     if (s4 && !pause) hit('bass', .55 + .25 * (s4 === 2), t);
     if (s4 === 2) hit('air', .9, t); else if (k % 2) hit('air', .4, t);
     if (s4 === 0 && b % 2 && !pause) hit('clap', .9, t);
-    if (NOTES[k % 16]) hit('voice', .45 + .05 * NOTES[k % 16], t);
+    if (NOTES[k % 16]) hit('acid', .45 + .05 * NOTES[k % 16], t);
+    if (s4 === 0 && (b % 16 === 14 || b % 32 === 28 || b % 32 === 30)) hit('voice', .8, t);
     if (s4 === 0) hit('volume', .9, t);
     if (k % 128 === 0 && k) hit('drop', 1, t);
     hit('mine', .3 + .07 * NOTES[k % 16], t);
@@ -42,10 +43,11 @@ export function mime(t0, t1, out) {
 }
 export function mimeLevels(t) {
   const b = t * DEMO_BPM / 60, f = b % 1, pause = b % 32 >= 28, q = (b * 4) % 1, w = .5 + .5 * Math.sin(b * .39) * Math.sin(b * .13 + 1);
-  return [pause ? .05 : f < .16 ? .95 : .35 + .5 * (1 - q), .15 + .75 * w * (.6 + .4 * (1 - q)), Math.max(f > .5 ? 1 - (f - .5) * 3 : 0, .5 * (1 - q) * (Math.floor(b * 4) % 2)), pause ? .4 : .55 + .4 * (1 - f), .2 + .6 * w];
+  const acid = .15 + .75 * w * (.6 + .4 * (1 - q)), said = b % 16 >= 14 && b % 16 < 15.6 || b % 32 >= 28 && b % 2 < 1.4 ? .55 + .4 * Math.sin(b * 9) ** 2 : 0;
+  return [pause ? .05 : f < .16 ? .95 : .35 + .5 * (1 - q), said, Math.max(f > .5 ? 1 - (f - .5) * 3 : 0, .5 * (1 - q) * (Math.floor(b * 4) % 2)), pause ? .4 : .55 + .4 * (1 - f), .2 + .6 * w, acid];
 }
 // and its spectrum, 64 bars
 export function mimeSpectrum(t, lv, out) {
   const bell = (x, at, w) => Math.exp(-(((x - at) / w) ** 2));
-  for (let i = 0; i < out.length; i++) { const x = i / out.length; out[i] = Math.max(0, .15 + .75 * lv[0] * bell(x, .16, .09) + .5 * lv[1] * bell(x, .52, .16) + .55 * lv[2] * bell(x, .88, .1) + .1 * Math.sin(i * 7.3 + t * 9)); }
+  for (let i = 0; i < out.length; i++) { const x = i / out.length; out[i] = Math.max(0, .15 + .75 * lv[0] * bell(x, .16, .09) + .5 * Math.max(lv[1], lv[5]) * bell(x, .52, .16) + .55 * lv[2] * bell(x, .88, .1) + .1 * Math.sin(i * 7.3 + t * 9)); }
 }

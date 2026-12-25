@@ -4,7 +4,7 @@ import { EFFECTS, cols, defaults, flag, num, pick, text } from './gfx/effects.js
 import { MOTIFS } from './gfx/motifs.js';
 import { wire } from './audio/wires.js';
 
-export const VERSION = 1;
+export const VERSION = 2;
 let count = 0;
 export const uid = () => (Date.now().toString(36).slice(-5) + (count++).toString(36) + Math.random().toString(36).slice(2, 6));
 export const clone = (o) => structuredClone(o);
@@ -51,9 +51,11 @@ function wires(w, defs) {
   return o;
 }
 const S = (v, d, n = 80) => (typeof v === 'string' ? v.slice(0, n) : d);
-const suite = (s) => ({ src: ['kick', 'clap', 'beat', 'drop', 'bass', 'air', 'voice'].includes(s?.src) ? s.src : 'kick', every: Math.max(1, Math.min(64, Math.round(+s?.every) || 4)), chance: !!s?.chance });
+const suite = (s) => ({ src: ['kick', 'clap', 'beat', 'drop', 'bass', 'acid', 'air', 'voice'].includes(s?.src) ? s.src : 'kick', every: Math.max(1, Math.min(64, Math.round(+s?.every) || 4)), chance: !!s?.chance });
 export const cleanFx = (list) => (Array.isArray(list) ? list : []).filter((f) => f && EFFECTS[f.type]).slice(0, 16).map((f) => ({ id: S(f.id, uid(), 24), type: f.type, on: f.on !== false, p: settings(f.p, EFFECTS[f.type].p), w: wires(f.w, EFFECTS[f.type].p), mel: N(f.mel ?? 1, { min: 0, max: 1, d: 1 }), zone: Math.min(8, Math.max(0, Math.round(+f.zone) || 0)) }));
 export function clean(j) {
+  // up to version 1 what was called the voices was in fact the acid: a project made then goes on moving to it
+  if (j && !(j.v >= 2)) j = JSON.parse(JSON.stringify(j).replaceAll('"src":"voice"', '"src":"acid"'));
   const o = project(S(j?.name, 'sans titre')); o.id = S(j?.id, o.id, 24); o.format = FORMATS[j?.format] ? j.format : '16:9'; o.change = ['main', 'drop', '4', '8', '16', '32', '64'].includes(j?.change) ? j.change : 'main';
   o.passage = { kind: Math.min(4, Math.max(0, Math.round(+j?.passage?.kind) || 0)), bars: Math.min(8, Math.max(.25, +j?.passage?.bars || 1)) }; o.made = +j?.made || o.made; o.touched = +j?.touched || o.touched;
   if (Array.isArray(j?.band) && j.band.length === 2 && j.band.every((x) => x >= 20 && x <= 20000) && j.band[0] < j.band[1]) o.band = j.band.map(Number);

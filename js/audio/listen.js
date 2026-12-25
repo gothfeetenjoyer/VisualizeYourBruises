@@ -4,7 +4,8 @@ import { LEVELS, SPECTRUM } from './ear.js';
 
 const RAW = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
 const FM1 = /TAWA|FM-?1\b|LILY|ALL ?NIGHTER|M-?VAVE/i, USB = /USB|audio codec|line|interface/i;
-const KEEP = 'vyb-son';
+const KEEP = 'vyb-son', SENS = 'vyb-oreille';
+const HEARD = ['kick', 'bass', 'acid', 'air', 'clap', 'voice']; // what the page draws of the sound, one line each
 const now = () => performance.now() / 1000;
 
 export const SOURCES = {
@@ -20,7 +21,8 @@ export class Listener extends EventTarget {
     super(); this.src = 'mime'; this.label = SOURCES.mime.name; this.devices = []; this.device = ''; this.error = ''; this.monitor = false; this.busy = false;
     this.lv = new Float32Array(LEVELS.length); this.spectrum = new Float32Array(SPECTRUM); this.queue = []; this.bpm = DEMO_BPM; this.sure = 1; this.beat0 = 0; this.at0 = 0; this.tap = null; this.taps = [];
     this.last = 0; this.mimeT = now(); this.offset = 0; this.shift = 0; this.alive = true; this.band = [400, 900]; this.stopSrc = () => {};
-    this.trail = { kick: new Float32Array(180), bass: new Float32Array(180), voice: new Float32Array(180), air: new Float32Array(180) }; this.trailAt = 0; this.kickV = 0;
+    this.trail = Object.fromEntries(HEARD.map((k) => [k, new Float32Array(180)])); this.trailAt = 0; this.pulse = { kick: 0, clap: 0, drop: 0 };
+    try { this.sens = JSON.parse(localStorage.getItem(SENS)) || {}; } catch { this.sens = {}; }
     navigator.mediaDevices?.addEventListener?.('devicechange', () => this.plugged());
   }
   say() { this.dispatchEvent(new Event('change')); }
@@ -30,7 +32,7 @@ export class Listener extends EventTarget {
     if (!this.ac) {
       this.ac = new AudioContext({ latencyHint: 'interactive' });
       await this.ac.audioWorklet.addModule(new URL('./ear-worklet.js', import.meta.url));
-      this.ear = new AudioWorkletNode(this.ac, 'ear', { numberOfOutputs: 1 }); this.ear.port.onmessage = ({ data }) => this.heard(data); this.ear.port.postMessage({ band: this.band });
+      this.ear = new AudioWorkletNode(this.ac, 'ear', { numberOfOutputs: 1 }); this.ear.port.onmessage = ({ data }) => this.heard(data); this.ear.port.postMessage({ band: this.band, sens: this.sens });
       const mute = this.ac.createGain(); mute.gain.value = 0; this.ear.connect(mute).connect(this.ac.destination); // pulled, never heard
       this.out = this.ac.createGain(); this.out.gain.value = 0; this.out.connect(this.ac.destination);
       this.ac.onstatechange = () => this.say();
@@ -109,6 +111,8 @@ export class Listener extends EventTarget {
   setMonitor(on) { this.monitor = on; if (this.out && (this.src === 'usb' || this.src === 'tab')) this.out.gain.setTargetAtTime(on ? 1 : 0, this.ac.currentTime, .02); this.say(); }
   setVolume(v) { this.volume = v; if (this.out && (this.src === 'file' || this.src === 'demo')) this.out.gain.setTargetAtTime(v, this.ac.currentTime, .02); }
   setBand(a, b) { this.band = [Math.min(a, b), Math.max(a, b)]; this.ear?.port.postMessage({ band: this.band }); }
+  // how easily one sound is heard, 0 to 1, .5 to begin with
+  setSens(k, v) { this.sens[k] = v; if (Math.abs(v - .5) < .005) delete this.sens[k]; localStorage.setItem(SENS, JSON.stringify(this.sens)); this.ear?.port.postMessage({ sens: this.sens }); }
   // a track of what is heard, for a film
   audioTrack() { if (!this.node || this.src === 'mime') return null; const d = this.ac.createMediaStreamDestination(); this.node.connect(d); return d.stream.getAudioTracks()[0]; }
 
@@ -129,15 +133,18 @@ export class Listener extends EventTarget {
   }
   get tempo() { return this.tap ? 60 / this.tap.per : this.src === 'mime' ? DEMO_BPM : this.sure > .3 ? this.bpmHeard : 0; }
 
+  // how much of one sound there is now, 0 to 1
+  now(k) { return this.pulse[k] ?? (k === 'beat' ? Math.exp(-(((this.beat || 0) % 1 + 1) % 1) * 5) : this.lv[LEVELS.indexOf(k)] || 0); }
+
   // once a picture: the hits since the last one, the levels, the beat (never going back)
   frame() {
     const t = this.time, dt = Math.min(.25, Math.max(0, t - this.last)); let hits;
     if (this.src === 'mime') { hits = []; mime(Math.max(this.last, t - .25), t, hits); this.lv.set(mimeLevels(t)); mimeSpectrum(t, this.lv, this.spectrum); this.alive = true; }
     else { hits = this.queue; this.queue = []; if (this.heardAt && t - this.heardAt > .6) { this.alive = false; this.lv.fill(0); } }
     this.last = t; const b = this.beatAt(t); this.beat = b < this.beat && this.beat - b < .5 ? this.beat : b;
-    for (const h of hits) { if (h.kind === 'kick') this.kickV = Math.max(this.kickV, h.s); if (h.kind === 'drop') this.shift = Math.round(this.beat) % 4; }
-    this.kickV *= Math.exp(-dt * 9);
-    if (t - this.trailAt > 1 / 45) { this.trailAt = t; const T = this.trail, put = (a, v) => { a.copyWithin(0, 1); a[a.length - 1] = v; }; put(T.kick, hits.some((h) => h.kind === 'kick') ? -1 - this.kickV : this.kickV); put(T.bass, this.lv[0]); put(T.voice, this.lv[1]); put(T.air, this.lv[2]); }
-    return { t, dt, hits, lv: this.lv, kick: this.kickV, beat: this.beat - this.shift, tempo: this.tempo || 120, alive: this.alive };
+    const P = this.pulse; for (const h of hits) { if (h.kind in P) P[h.kind] = Math.max(P[h.kind], h.s); if (h.kind === 'drop') this.shift = Math.round(this.beat) % 4; }
+    P.kick *= Math.exp(-dt * 9); P.clap *= Math.exp(-dt * 9); P.drop *= Math.exp(-dt);
+    if (t - this.trailAt > 1 / 45) { this.trailAt = t; for (const k of HEARD) { const a = this.trail[k], v = this.now(k); a.copyWithin(0, 1); a[a.length - 1] = k in P && hits.some((h) => h.kind === k) ? -1 - v : v; } }
+    return { t, dt, hits, lv: this.lv, kick: P.kick, beat: this.beat - this.shift, tempo: this.tempo || 120, alive: this.alive };
   }
 }

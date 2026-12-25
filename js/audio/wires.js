@@ -7,9 +7,10 @@ const hash = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return
 export const SRC = {
   kick: { name: 'kick', say: 'le kick', down: 220 },
   bass: { name: 'basse', say: 'la basse', lv: 0, down: 160, flow: true },
-  voice: { name: 'voix', say: 'les voix', lv: 1, down: 260, flow: true },
-  air: { name: 'aigus', say: 'les aigus', lv: 2, down: 120 },
+  acid: { name: 'acide', say: 'l’acide', lv: 5, down: 140, flow: true },
+  air: { name: 'charley', say: 'les charleys', lv: 2, down: 120 },
   clap: { name: 'clap', say: 'le clap', down: 240 },
+  voice: { name: 'voix', say: 'les voix', lv: 1, down: 260, flow: true },
   volume: { name: 'volume', say: 'le volume', lv: 3, down: 300, flow: true },
   mine: { name: 'ma bande', say: 'ma bande', lv: 4, down: 200, flow: true },
   beat: { name: 'temps', say: 'le temps', down: 260 },
@@ -21,7 +22,7 @@ export const SRC = {
 export const wire = (src, to, more = {}) => ({ src, mode: SRC[src].flow ? 'flow' : 'hit', to, gain: 1, gate: src === 'drop' ? 0 : .1, up: SRC[src].up ?? (SRC[src].flow ? 30 : 6), down: SRC[src].down, every: 1, bars: 1, ...more });
 
 export class Wires {
-  constructor() { this.mem = new Map(); this.depth = 1; this.mouse = [.5, .5]; this.sig = { t: 0, dt: 0, hits: [], lv: [0, 0, 0, 0, 0], beat: 0, kick: 0 }; this.n = 0; }
+  constructor() { this.mem = new Map(); this.depth = 1; this.mouse = [.5, .5]; this.sig = { t: 0, dt: 0, hits: [], lv: [0, 0, 0, 0, 0, 0], beat: 0, kick: 0 }; this.n = 0; }
   // once a picture, with what the listener heard
   begin(sig) {
     const last = this.sig.beat; this.sig = sig; this.n++;

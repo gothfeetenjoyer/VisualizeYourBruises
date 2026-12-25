@@ -8,9 +8,11 @@ import { examples } from '../examples.js';
 import * as store from '../store.js';
 import { arrive, pickFiles, takeFiles } from './files.js';
 import { projectFile, readProject, save } from './export.js';
+import { logo } from './logo.js';
 
 const box = document.getElementById('home');
 let list = [];
+const name = h('h1', null, logo({ lines: ['Visualize', 'Your', 'Bruises'], size: Math.round(Math.min(92, Math.max(54, innerWidth * .06, innerWidth < 860 ? innerWidth * .17 : 0))), grains: 110 }));
 
 // ---- keeping
 let timer = 0;
@@ -38,7 +40,7 @@ export async function render() {
   list = (await store.all('projects').catch(() => [])).sort((a, b) => b.touched - a.touched).map((x) => x.project); if (S.project) return; const ex = store.kept('exemples', true) || !list.length ? examples() : [];
   const drop = h('button.drop', { type: 'button', onclick: async () => { const f = await pickFiles('image/*,video/*,.vyb', true); if (f.length) takeFiles(f); } }, icon('image', 24), h('span', null, 'pose une image ici pour commencer'));
   const cards = [...list.map((p, i) => card(p, i === 0, true)), ...ex.map((p, i) => card(p, !list.length && i === 0, false))]; cards.splice(Math.min(cards.length, 8), 0, drop);
-  box.replaceChildren(h('header', null, h('h1', null, 'projets'), h('span.gap'), list.length > 0 && button(store.kept('exemples', true) ? 'cacher les exemples' : 'montrer les exemples', () => { store.keep('exemples', !store.kept('exemples', true)); render(); }), button('ouvrir un fichier', async () => { const [f] = await pickFiles('.vyb'); if (f) arrive.open(f); }, { icon: 'folder' }), button('nouveau projet', () => openOne(project('sans titre', [newScene('scène 1', [layer('motif', { motif: 'fumee' })])])), { icon: 'plus', cls: 'red' })), h('.cards', null, cards)); thumbs.clear();
+  box.replaceChildren(h('header', null, name, h('span.gap'), list.length > 0 && button(store.kept('exemples', true) ? 'cacher les exemples' : 'montrer les exemples', () => { store.keep('exemples', !store.kept('exemples', true)); render(); }), button('ouvrir un fichier', async () => { const [f] = await pickFiles('.vyb'); if (f) arrive.open(f); }, { icon: 'folder' }), button('nouveau projet', () => openOne(project('sans titre', [newScene('scène 1', [layer('motif', { motif: 'fumee' })])])), { icon: 'plus', cls: 'red' })), h('.cards', null, cards)); thumbs.clear();
 }
 // pictures no project uses any more, once in a while
 export async function tidy() { const used = new Set(); for (const p of (await store.all('projects').catch(() => [])).map((x) => x.project)) for (const id of mediasOf(p)) used.add(id); if (S.project) for (const id of mediasOf(S.project)) used.add(id); const old = (await store.all('media').catch(() => [])).filter((m) => !used.has(m.id) && (m.name === 'masque' || m.name === 'dessin') && Date.now() - m.made > 864e5); for (const m of old) await store.remove('media', m.id); }

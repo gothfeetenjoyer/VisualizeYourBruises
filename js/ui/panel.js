@@ -1,6 +1,6 @@
 // The panel on the right: the settings of what is selected, and what each of them follows in the sound.
 import { S, edit, emit, fxNow, layerNow, on, scene } from '../state.js';
-import { bars, button, h, icon, iconButton, menu, prompt, segments, select, toast, toggle } from './dom.js';
+import { button, h, icon, iconButton, menu, prompt, segments, select, toast, toggle } from './dom.js';
 import { COLOUR, FONTS, FORMATS, LAYER_P, MOVE, MOVES, PLACE, REPEAT, REPEATS, WORD, clone, defsOf, effect, uid } from '../model.js';
 import { EFFECTS, defaults } from '../gfx/effects.js';
 import { BLENDS, ZONES } from '../gfx/glsl.js';
@@ -8,7 +8,8 @@ import { MOTIFS } from '../gfx/motifs.js';
 import { SRC, wire } from '../audio/wires.js';
 import { bandHz } from '../audio/ear.js';
 import { aspect, ear, media, thumbs, wires } from '../core.js';
-import { corde, toPos, toVal } from './corde.js';
+import { corde } from './corde.js';
+import { board, plugged } from './follow.js';
 import { PALETTES, VARIANTS } from '../looks.js';
 import * as fonts from '../fonts.js';
 import * as looks from '../mylooks.js';
@@ -16,7 +17,7 @@ import { pickFiles } from './files.js';
 import { cutNow, setTool } from './stage.js';
 
 const box = document.getElementById('panel');
-const HEARD = { kick: [30, 300], bass: [30, 160], voice: [300, 3000], air: [7000, 16000], clap: [1000, 7000], volume: [30, 16000] }; // where each one is on the spectrum
+const HEARD = { kick: [30, 300], bass: [30, 160], acid: [200, 3000], voice: [300, 4000], air: [7000, 16000], clap: [1000, 7000], volume: [30, 16000] }; // where each one is on the spectrum
 let strings = [], heard = null; // the strings on show, and what the wire's little drawings need
 
 const list = (names) => names.map((n, i) => [i, n]);
@@ -63,7 +64,7 @@ function tools(l) {
     l.type !== 'all' && iconButton('fit', 'Placer', (e) => menu(e.currentTarget, [pic && { text: 'remplir le cadre', do: () => fit(l, 'fill') }, l.type !== 'motif' && { text: 'tenir dans le cadre', do: () => fit(l, 'in') }, { text: 'remettre au centre', do: () => fit(l) }])));
 }
 function layerTab(l, tab) {
-  if (tab === 'motif') return settings(l, MOTIFS[l.motif].p);
+  if (tab === 'motif') return [board(l, strings), ...settings(l, MOTIFS[l.motif].p)];
   if (tab === 'mot') return wordTab(l);
   if (tab === 'couleurs') return [...settings(l, COLOUR), l.type !== 'motif' && l.p.contour > 0 && inkRow(l)];
   if (tab === 'mouvement') return [
@@ -103,13 +104,13 @@ function fxPanel(l, f) {
   const now = choices.find(([k], i) => { if (!i) return JSON.stringify(f.p) === JSON.stringify(defaults(d)); const v = (VARIANTS[f.type] || [])[i - 1]; return v ? JSON.stringify(f.p) === JSON.stringify({ ...defaults(d), ...v[1] }) : false; });
   const some = [select('look', now ? choices : [['?', 'à toi'], ...choices], now ? now[0] : '?', (k) => choices.find((c) => c[0] === k)?.[2]())];
   const mel = corde({ def: { k: 'mel', n: 'mélange', min: 0, max: 1, d: 1, u: '%', c: 1 }, get: () => f.mel, set: (v) => edit(() => { f.mel = v; }, { key: f.id + 'mel', quiet: true }) });
-  return [h('header', null, h('h2', null, d.name)), h('.scroll', null, d.warn && h('p.note', null, d.warn), some, settings(f, d.p.filter((q) => q.t === 'pick')), settings(f, d.p.filter((q) => q.t !== 'pick')), select('agit', list(ZONES), f.zone, (v) => edit(() => { f.zone = v; }, { quiet: true })), mel),
+  return [h('header', null, h('h2', null, d.name)), h('.scroll', null, d.warn && h('p.note', null, d.warn), some, board(f, strings), settings(f, d.p.filter((q) => q.t === 'pick')), settings(f, d.p.filter((q) => q.t !== 'pick')), select('agit', list(ZONES), f.zone, (v) => edit(() => { f.zone = v; }, { quiet: true })), mel),
     h('footer', null, button('remettre à zéro', () => put(['', {}])), button('garder ce look', () => keepLook(d.name, [f]), { cls: 'line' }))];
 }
 
 /* ---------- what a setting follows ---------- */
 function openWire(o, d) {
-  if (!o.w[d.k]) edit(() => { const w = clone((o.type && EFFECTS[o.type]?.w?.[d.k]) || (o.motif && MOTIFS[o.motif].w[d.k]) || null), p = toPos(d, o.p[d.k]); o.w[d.k] = w || wire('kick', +toVal(d, p < .62 ? p + .34 : p - .34).toFixed(3)); if (Math.abs(toPos(d, o.w[d.k].to) - p) < .04) o.w[d.k].to = +toVal(d, p < .62 ? p + .34 : p - .34).toFixed(3); });
+  if (!o.w[d.k]) edit(() => { o.w[d.k] = plugged(o, d.k); });
   S.wire = { id: o.id, k: d.k }; render(); emit('wire');
 }
 function wirePanel(o, d) {

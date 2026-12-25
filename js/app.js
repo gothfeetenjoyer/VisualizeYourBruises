@@ -11,6 +11,8 @@ import { $, toast } from './ui/dom.js';
 import { box, quality, tickStage } from './ui/stage.js';
 import * as panel from './ui/panel.js';
 import { tick as tickSound } from './ui/sound.js';
+import { tick as tickFollow } from './ui/follow.js';
+import { tick as tickName } from './ui/logo.js';
 import { film, tickFilm } from './ui/export.js';
 import { mirror, stagehand } from './ui/live.js';
 import { route, tidy } from './ui/home.js';
@@ -54,8 +56,9 @@ function picture(now) {
   if (p) {
     fitSize(now); clock.begin(); if (!still) thumbs.run(now, document.querySelector('dialog[open]') ? 9 : 3);
     engine.draw(view, p, scene(), { from: player.from, k: player.k, kind: p.passage.kind, black: stagehand.step(sig.dt), hold: stagehand.hold }); clock.end(); mirror(); tickFilm(sig);
-    if (body.dataset.live === undefined) { panel.tick(); tickSound(); tickStage(); }
+    if (body.dataset.live === undefined) { panel.tick(); tickFollow(); tickSound(); tickStage(); }
   } else thumbs.run(now, 8);
+  if (body.dataset.live === undefined) tickName(now);
   if (n % 6 === 0 && !still) { const from = p ? canvas : $('#home canvas'); if (from) { back.globalAlpha = .3; back.drawImage(from, 0, 0, 24, 15); } }
   count++; if (now - since > 1000) { judge(now, count * 1000 / (now - since), whole); since = now; count = 0; whole = true; }
 }

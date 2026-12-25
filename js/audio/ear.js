@@ -1,11 +1,15 @@
-// What the sound is doing right now: kicks, bass, voice, highs, claps, tempo, drops.
+// What the sound is doing right now: kicks, bass, acid, hats ("air"), claps, voices, tempo, drops.
+// The network of net.js tells the sounds apart; what is counted from them (the tempo, the drops, the levels of a band) is here.
 // Pure arithmetic, no Web Audio in here: ear-worklet.js runs it in the browser, tests/ear.test.mjs on recordings.
+import { Fft, HEARS, HOP, Net } from './net.js';
 
 // the bands, in Hz; "mine" is the one drawn by hand on the spectrum
-const BANDS = { sub: [30, 100], body: [110, 300], mid: [300, 1200], click: [1500, 6000], air: [7000, 16000], voice: [300, 3000], mine: [400, 900] };
+const BANDS = { sub: [30, 100], body: [110, 300], mid: [300, 1200], click: [1500, 6000], air: [7000, 16000], mine: [400, 900] };
 const NAMES = Object.keys(BANDS);
-export const EVENTS = ['kick', 'bass', 'voice', 'air', 'clap', 'volume', 'mine', 'drop'];
-export const LEVELS = ['bass', 'voice', 'air', 'volume', 'mine'];
+export const EVENTS = ['kick', 'bass', 'voice', 'air', 'clap', 'volume', 'mine', 'drop', 'acid'];
+export const LEVELS = ['bass', 'voice', 'air', 'volume', 'mine', 'acid'];
+// how sure the network must be of each of HEARS, and the least time between two of them, in seconds
+const SURE = [.5, .5, .5, .5, .5, .5], GAP = [.07, .045, .045, .04, .1, .12];
 export const SPECTRUM = 64;
 const LOW = 30, HIGH = 16000;
 export const bandHz = (i) => LOW * (HIGH / LOW) ** (i / SPECTRUM);
@@ -62,18 +66,13 @@ class Range {
 const FFT = 2048;
 class Spectrum {
   constructor(rate) {
-    this.x = new Float32Array(FFT); this.i = 0; this.re = new Float32Array(FFT); this.im = new Float32Array(FFT); this.v = new Float32Array(SPECTRUM); this.pk = 1e-6;
-    this.w = Float32Array.from({ length: FFT }, (_, i) => .5 - .5 * Math.cos(2 * Math.PI * i / FFT));
-    this.c = Float32Array.from({ length: FFT / 2 }, (_, i) => Math.cos(2 * Math.PI * i / FFT)); this.s = Float32Array.from({ length: FFT / 2 }, (_, i) => -Math.sin(2 * Math.PI * i / FFT));
-    this.edge = Array.from({ length: SPECTRUM + 1 }, (_, i) => bandHz(i) * FFT / rate);
+    this.x = new Float32Array(FFT); this.i = 0; this.fft = new Fft(FFT); this.v = new Float32Array(SPECTRUM); this.pk = 1e-6;
+    this.w = Float32Array.from({ length: FFT }, (_, i) => .5 - .5 * Math.cos(2 * Math.PI * i / FFT)); this.edge = Array.from({ length: SPECTRUM + 1 }, (_, i) => bandHz(i) * FFT / rate);
   }
   add(x) { this.x[this.i] = x; this.i = (this.i + 1) & (FFT - 1); }
   run() {
-    const { re, im, c, s } = this, n = FFT;
-    for (let i = 0; i < n; i++) { re[i] = this.x[(this.i + i) & (n - 1)] * this.w[i]; im[i] = 0; }
-    for (let i = 1, j = 0; i < n; i++) { let k = n >> 1; for (; j & k; k >>= 1) j ^= k; j ^= k; if (i < j) { const t = re[i]; re[i] = re[j]; re[j] = t; } }
-    for (let L = 2; L <= n; L <<= 1) for (let k = 0, h = L >> 1, st = n / L; k < h; k++) { const wr = c[k * st], wi = s[k * st]; for (let i = k; i < n; i += L) { const j = i + h, a = re[j] * wr - im[j] * wi, b = re[j] * wi + im[j] * wr; re[j] = re[i] - a; im[j] = im[i] - b; re[i] += a; im[i] += b; } }
-    let top = 0; const p = (i) => re[i] * re[i] + im[i] * im[i];
+    const { fft } = this; for (let i = 0; i < FFT; i++) { fft.re[i] = this.x[(this.i + i) & (FFT - 1)] * this.w[i]; fft.im[i] = 0; } fft.run();
+    let top = 0; const p = (i) => fft.power(i);
     for (let k = 0; k < SPECTRUM; k++) {
       const a = this.edge[k], b = this.edge[k + 1]; let m = 0;
       if (b - a < 1.5) { const f = (a + b) / 2, i = Math.floor(f); m = p(i) * (1 - f + i) + p(i + 1) * (f - i); } else for (let i = Math.round(a); i < b; i++) m = Math.max(m, p(i));
@@ -143,73 +142,54 @@ export class Ear {
   constructor(rate, hop = 128) {
     this.rate = rate; this.hop = hop; this.dt = hop / rate; this.t = 0; this.n = 0; this.k = 0;
     this.b = {}; for (const n of NAMES) this.b[n] = new Band(BANDS[n], rate);
-    this.decay = Math.exp(-this.dt / 7);
-    this.range = { bass: new Range(this.dt, 1e-3), voice: new Range(this.dt, 1e-3), air: new Range(this.dt, 4e-4), volume: new Range(this.dt, 1e-3), mine: new Range(this.dt, 6e-4) };
-    this.pick = { kick: new Picker(.08, .07), bass: new Picker(.16, .06), voice: new Picker(.2, .07), air: new Picker(.16, .05), clap: new Picker(.3, .12), volume: new Picker(.2, .07), mine: new Picker(.18, .06) };
-    this.spec = new Spectrum(rate); this.tempo = new Tempo(rate / hop / 4); this.odf = 0;
-    this.kp = .5; this.ko = .15; this.wait = null; this.lastKick = -9; this.lastDrop = -9; this.kicks = 0; this.beats = 0; this.beatAt = 0; this.guess = 0; this.loud = 0; this.clapS = 0; this.clapH = new Float32Array(RING); this.clapPk = 1e-3;
-    this.full = 0; this.gone = 0; this.quiet = 0; this.low = 0; this.level = {}; this.events = [];
+    this.decay = Math.exp(-this.dt / 7); this.range = { volume: new Range(this.dt, 1e-3), mine: new Range(this.dt, 6e-4) }; this.pick = { volume: new Picker(.2, .07), mine: new Picker(.18, .06) };
+    this.net = new Net(rate); this.heard = HEARS.map(() => ({ was: 0, t: -9 })); this.sens = {};
+    this.spec = new Spectrum(rate); this.tempo = new Tempo(rate / hop / 4); this.odf = 0; this.lastDrop = -9; this.kicks = 0; this.loud = 0;
+    this.full = 0; this.gone = 0; this.quiet = 0; this.low = 0; this.level = Object.fromEntries(LEVELS.map((k) => [k, 0])); this.events = [];
   }
   setBand(a, b) { this.b.mine = new Band([Math.max(20, Math.min(a, b)), Math.max(a, b)], this.rate); this.range.mine = new Range(this.dt, 6e-4); }
+  // how easily each sound is heard, 0 to 1; .5 when nothing is said
+  setSens(s) { this.sens = s || {}; }
   // mono samples in; every 4 hops, out(frame) is called with what was heard
   push(x, out) {
     const { b } = this;
     for (let i = 0; i < x.length; i++) {
-      const v = x[i]; for (const n of NAMES) b[n].sample(v); this.spec.add(v);
-      if (++this.k === this.hop) { this.k = 0; this.step(); if (++this.n % 4 === 0) out(this.frame()); }
+      const v = x[i]; for (const n of NAMES) b[n].sample(v); this.spec.add(v); const told = this.net.add(v);
+      if (++this.k === this.hop) { this.k = 0; this.step(told); if (++this.n % 4 === 0) out(this.frame()); }
     }
   }
-  kick(s, t) { this.lastKick = t; this.hit('kick', s, t); }
   hit(kind, s, t) { this.events.push({ kind, s: Math.min(1, s), t }); }
-  step() {
+  step(told) {
     const t = this.t += this.dt, { b, pick, dt } = this; let all = 0;
     const floor = Math.max(2e-4, this.loud * .02);
-    for (const n of NAMES) { const e = b[n].close(this.hop, this.decay, floor); if (n !== 'mine' && n !== 'voice') all += e * e; }
+    for (const n of NAMES) { const e = b[n].close(this.hop, this.decay, floor); if (n !== 'mine') all += e * e; }
     all = Math.sqrt(all); this.loud = Math.max(all, this.loud * Math.exp(-dt / 5));
     const on = this.loud > 8e-4; this.quiet = all > 6e-4 && on ? 0 : this.quiet + dt;
-    // levels
-    const L = this.level; L.bass = this.range.bass.step(Math.hypot(b.sub.now, b.body.now)); L.voice = this.range.voice.step(b.voice.now); L.air = this.range.air.step(b.air.now); L.volume = this.range.volume.step(all); L.mine = this.range.mine.step(b.mine.now);
+    const L = this.level; L.volume = this.range.volume.step(all); L.mine = this.range.mine.step(b.mine.now);
     if (!on) { for (const k of LEVELS) L[k] = 0; this.beatOut(); return; }
-    // a kick: a click and a body above what was there; or, when no bass fills the lows, the lows themselves.
-    // (fitted on 8000 hits of the FM-1: a bass note has no click, a hat no body, a pad does not jump)
-    const { sub, body, click } = b, B = .3 + body.rise;
-    const score = Math.max(Math.min(1, click.jump) * B * step(.35, .6, click.rise), Math.min(1, sub.jump) * sub.rise * B * step(.6, .85, sub.rise));
-    this.odf = Math.max(this.odf, score);
-    const T = this.tempo, gap = T.gap(t), locked = T.sure > .4, k = pick.kick.step(score, t, dt);
-    if (k) {
-      // what falls on the beat and what falls beside it: the line between the two moves with the music
-      const beat = locked && Math.abs(gap) < .12, th = !locked ? this.kp * .5 : beat ? this.kp * .38 : Math.max(this.kp * .62, this.ko + (this.kp - this.ko) * .55);
-      if (locked && !beat) this.ko += (Math.min(k, this.kp) - this.ko) * .08;
-      if (k > clamp(th, .14, .9)) this.wait = { k, t, beat };
-    }
-    // and there are lows under it: at once, or within 40 ms
-    if (this.wait) {
-      const w = this.wait;
-      if (sub.now > this.full * .25 && sub.now > this.loud * .04) {
-        this.kp += (Math.min(w.k, 1.2) - this.kp) * .12; if (w.beat || !locked) T.kick(w.t);
-        this.kicks++; this.beats += (1 - this.beats) * .2; if (w.t - this.lastKick > .07) this.kick(clamp(w.k / Math.max(this.kp, .25)), w.t); this.guess = 0; this.wait = null;
-      } else if (t - w.t > .04) this.wait = null;
-    }
-    // a beat gone by without its kick in a music that has one on every beat: it was hidden, count it
-    if (locked && gap > .1 && gap < .3 && this.beatAt !== Math.round(T.beat(t))) {
-      this.beatAt = Math.round(T.beat(t));
-      if (t - this.lastKick > T.per * .5 && !this.wait) { this.beats *= .8; if (this.beats > .3 && this.guess < 2 && this.low > this.full * .35) { this.guess++; this.kick(.7, t); } }
-    }
+    if (told) this.tell(t);
+    // the tempo listens to the kicks; and a little to whatever has a click and a body, for a music without any
+    const { sub, body, click } = b, B = .3 + body.rise; this.odf = Math.max(this.odf, .4 * Math.min(1, click.jump) * B * step(.35, .6, click.rise), .4 * Math.min(1, sub.jump) * sub.rise * B * step(.6, .85, sub.rise));
     let s;
-    if ((s = pick.bass.step(b.sub.jump, t, dt))) this.hit('bass', s, t);
-    if ((s = pick.voice.step(b.voice.jump, t, dt))) this.hit('voice', s, t);
-    if ((s = pick.air.step(b.air.jump, t, dt))) this.hit('air', s, t);
     if ((s = pick.mine.step(b.mine.jump, t, dt))) this.hit('mine', s, t);
     if ((s = pick.volume.step(Math.cbrt(Math.max(b.sub.jump, b.body.jump) * b.mid.jump * Math.max(b.click.jump, b.air.jump)), t, dt))) this.hit('volume', s, t);
-    // a clap: noise that lasts, where a kick's click is gone in 5 ms
-    this.clapS += (b.click.now - this.clapS) * (1 - Math.exp(-dt / .012)); const ci = this.n % RING; const was = this.clapH[(ci + 1) % RING]; this.clapH[ci] = this.clapS;
-    const cj = Math.max(0, this.clapS - was); this.clapPk = Math.max(this.clapPk * this.decay, cj, floor); if ((s = pick.clap.step(cj / this.clapPk, t, dt))) this.hit('clap', s, t);
     // the drop: the lows had gone and come back at once
     this.low += (b.sub.now - this.low) * (1 - Math.exp(-dt / .03)); this.full += (this.low - this.full) * (this.low > this.full ? 1 - Math.exp(-dt / .5) : this.low > this.full * .4 ? 1 - Math.exp(-dt / 6) : 1 - Math.exp(-dt / 45));
     if (this.low < this.full * .3) this.gone += dt;
     else if (this.low > this.full * .5) { if (this.gone > .85 && !this.start && this.kicks > 8 && t - this.lastDrop > 4) { this.lastDrop = t; this.hit('drop', 1, t); } this.gone = 0; this.start = false; }
     if (this.quiet > 6) { this.start = true; this.kicks = 0; }
     this.beatOut();
+  }
+  // what the network says: a sound starts when it is sure enough and gets no surer; very sure, at once
+  tell(t) {
+    const { net, heard, level: L } = this; this.odf = Math.max(this.odf, net.start[0]);
+    HEARS.forEach((k, i) => {
+      const h = heard[i], p = net.start[i], q = ((this.sens[k] ?? .5) - .5) * 6, th = 1 / (1 + (1 / SURE[i] - 1) * Math.exp(-q)), lv = Math.min(1, net.level[i] ** 2 * 2 ** (q / 2));
+      if (k !== 'kick' && k !== 'clap') L[k] = lv;
+      if (t - h.t > GAP[i] && (p > Math.max(.85, th) || (h.was >= th && p <= h.was))) {
+        h.t = t; const at = t - HOP / this.rate; this.hit(k, k === 'kick' ? .6 + .4 * p : .35 + .65 * lv, at); if (k === 'kick') { this.kicks++; this.tempo.kick(at); } h.was = 0;
+      } else h.was = p;
+    });
   }
   beatOut() { if (this.n % 4 === 3) { this.tempo.add(this.odf, this.t); this.odf = 0; } this.tempo.work(8); }
   frame() {

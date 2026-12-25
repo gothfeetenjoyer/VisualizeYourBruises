@@ -13,6 +13,7 @@ Code, names and comments are in English.
   blacks, off white, red as an accent.
 - Their photos are references or other people's art: never in this public repository, nor anything made from them, nor their
   recordings. The example pictures (`img/*.webp`) were made for the site. No name, no address in a commit.
+- It must always be seen what an effect reacts to, and changing it (kick, acid, bass…) takes one gesture.
 - Simple first: an effect is chosen from a preset shown on the picture itself; the fine settings come after.
 
 ## Layout
@@ -20,10 +21,15 @@ Code, names and comments are in English.
 No build, no dependency: ES modules, WebGL2, an AudioWorklet, IndexedDB (`vyb`), localStorage (`vyb-…`: the origin is shared with the
 other sites of the account). `main` is the site (GitHub Pages, from the branch).
 
-- `js/audio/ear.js`: the listening, pure arithmetic (kicks, bass, voices, highs, claps, volume, a band of one's own, tempo, drops),
-  run by `ear-worklet.js` on the audio thread and by Node in the tests. Fitted on TAWA's recordings: run `tests/ear.test.mjs` after
-  any change. `listen.js`: the sources (USB, a tab, a file, the demos). `demo.js`: the loop made here, and `mime`, the same without a
-  sound. `wires.js`: a setting pulled by a sound, `{ src, mode: hit | flow, to, gain, gate, up, down, every }`.
+- `js/audio/ear.js`: the listening, pure arithmetic, run by `ear-worklet.js` on the audio thread and by Node in the tests. Two parts:
+  `net.js`, a small network that tells apart kick, bass, acid, hats, claps and voices (when each starts, how loud it is), its tables in
+  `net-weights.js`; and what is counted in `ear.js` itself: tempo, drops, volume, a band of one's own. The network learned on tracks of
+  TAWA's own engine, each sound rendered apart, mixed anew, half of them heard through poor microphones; what made it (the renderer, the
+  examples, the training in JAX, the measures) is in the project's files, `visualize-your-bruises/oreille/`, with its own `LISEZMOI.md`.
+  Never trained on the player's recordings. Its front end is written twice, there and in `net.js`: change both. After any change:
+  `tests/ear.test.mjs`. `listen.js`: the sources (USB, a tab, a file, the demos), how easily each sound is heard (`sens`). `demo.js`: the
+  loop made here, and `mime`, the same without a sound. `wires.js`: a setting pulled by a sound, `{ src, mode: hit | flow, to, gain,
+  gate, up, down, every }`. In the code the hats are `air`; until version 1 of the projects `voice` was in fact the acid (`clean()` turns it).
 - `js/gfx/effects.js`: the effects, one `add(family, id, name, settings, wires, shader, more)` each. A shader is `vec4 fx(vec2 v)`, colours
   premultiplied, `p_<setting>` its settings, `ph` its own clock, `px` a pixel at 1080 lines: sizes are written in those pixels, so
   a picture looks the same at every quality. `motifs.js`: pictures from nothing. `engine.js`: layers, copies, movements, chains,
@@ -33,6 +39,8 @@ other sites of the account). `main` is the site (GitHub Pages, from the branch).
   gets its default there by itself; renaming or removing one needs a new `VERSION` and a passage from the old.
 - `js/state.js`: `edit(fn)` is the only way to change a project (undo, saving, redrawing hang on it). `js/ui/*`: one file a part of the
   page; `dom.js`'s `h()` makes elements. `live.js`: on stage and the window apart. `export.js`: film, picture, project file.
+  `follow.js`: what each effect and layer reacts to, said on its row and changed in one gesture. `logo.js`: the name, worn letters on a
+  smoke of points; the person asked for this one and found a clean one worse.
 - `js/app.js`: the loop, and the quality that follows what the graphics card can do.
 - `sw.js`: the site without the network; its list of files is checked by `tests/site.mjs`: a file added goes there.
 

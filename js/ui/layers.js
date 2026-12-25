@@ -1,13 +1,13 @@
 // The list of layers: the one on top first, each with its effects in the order they pass.
 import { S, edit, on, scene, select } from '../state.js';
-import { bars, button, h, iconButton, menu, prompt, toast } from './dom.js';
+import { button, h, iconButton, menu, prompt, toast } from './dom.js';
 import { EFFECTS } from '../gfx/effects.js';
 import { clone, uid } from '../model.js';
 import { layerPicture, thumbs } from '../core.js';
+import { tag } from './follow.js';
 import { addEffect, addLayer } from './pickers.js';
 
 const box = document.getElementById('layers');
-const wired = (o) => Object.keys(o.w || {}).length > 0 || (o.move || 0) > 0;
 
 export const copyOf = (l) => { const c = clone(l); c.id = uid(); c.fx.forEach((f) => { f.id = uid(); }); return c; };
 export function removeNow() {
@@ -38,7 +38,7 @@ function row(o, { fx, layer }) {
   };
   const el = h(fx ? '.fxrow' : '.lrow', { class: (on ? 'on ' : '') + (o.on ? '' : 'off'), 'data-id': id, tabIndex: 0, role: 'button', 'aria-pressed': String(on), 'aria-label': name, onclick: () => select(layer.id, fx?.id || null), oncontextmenu: more, ondblclick: () => !fx && prompt('renommer le calque', layer.name, 'renommer', (v) => edit(() => { layer.name = v; })), onkeydown: (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) select(layer.id, fx?.id || null); } },
     !fx && (layer.type === 'all' ? h('span.th.all', null) : h('span.th', null, thumbs.of('l:' + layer.id, 84, 56, layerPicture(layer), { rate: 5, boost: 2.4 }))),
-    h('span.nm', null, name), wired(o) && h('span.bars', { title: 'suit le son' }, bars()), iconButton('dots', `Plus, ${name}`, more, { cls: 'more' }), iconButton(o.on ? 'eye' : 'noeye', o.on ? `Cacher ${name}` : `Montrer ${name}`, flip));
+    h('span.nm', null, name), tag(o, name), iconButton('dots', `Plus, ${name}`, more, { cls: 'more' }), iconButton(o.on ? 'eye' : 'noeye', o.on ? `Cacher ${name}` : `Montrer ${name}`, flip));
   return el;
 }
 

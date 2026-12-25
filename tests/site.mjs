@@ -66,6 +66,15 @@ const T = {
     await x.say('garder ce look').click(); await page.keyboard.type(' à moi'); await key('Enter'); await key('e'); await page.getByRole('tab', { name: 'mes looks' }).click(); await until('mon look', async () => (await page.locator('.cells .own').count()) === 1); await key('Escape');
     await page.locator('#panel .sel').first().click(); const n = await page.locator('.menu button').count(); ok('des variantes ' + n, n > 3); await page.locator('.menu button').nth(2).click(); await until('les images bougent', () => now(({ engine }) => engine.stats.fx > 0));
   },
+  async reagit(x) {
+    const { page, now, key } = x, src = () => now(({ scene }) => scene().layers.at(-1).fx.map((f) => [...new Set(Object.values(f.w).map((w) => w.src))].join())), tags = page.locator('.fxrow .hears'); is('ce qu’ils suivent', await src(), ['kick', 'kick']);
+    ok('c’est écrit', (await tags.allInnerTexts()).every((t) => t.trim() === 'kick')); await tags.first().click(); await page.getByRole('menuitemradio', { name: 'acide' }).click(); is('la trame suit l’acide', await src(), ['acid', 'kick']); is('et le dit', (await tags.first().innerText()).trim(), 'acide');
+    await until('elle bouge avec lui', () => now(({ wires, scene }) => { const f = scene().layers.at(-1).fx[0], k = Object.keys(f.w)[0]; return wires.pull(`${f.id}.${k}`, f.w[k]) > .3; }));
+    // the same from its settings, and nothing at all
+    await page.locator('.fxrow .nm').first().click(); const to = (name) => page.locator('.react').getByRole('radio', { name, exact: true }).click(); await to('rien'); is('plus rien', await src(), ['', 'kick']); await to('clap'); is('le clap', await src(), ['clap', 'kick']); await key('Control+z'); await key('Control+z'); is('annulé', await src(), ['acid', 'kick']);
+    // how easily a sound is heard, kept for next time
+    await page.locator('.names [data-k=acid]').click(); await page.locator('.menu .track').focus(); for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowRight'); await page.reload(); await until('sensibilité gardée', () => now(({ ear }) => Math.abs(ear.sens.acid - .6) < .01));
+  },
   async images(x) {
     const { page, now, key } = x; const red = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 400; c.height = 300; const g = c.getContext('2d'); g.fillStyle = '#3a7'; g.fillRect(0, 0, 400, 300); g.fillStyle = '#e22'; g.beginPath(); g.arc(200, 150, 90, 0, 7); g.fill(); return c.toDataURL('image/png').split(',')[1]; });
     await drop(page, 'rond rouge.png', 'image/png', red);
@@ -125,7 +134,7 @@ const T = {
     is('rien ne dépasse', await page.evaluate(() => document.documentElement.scrollWidth), 390); await page.locator('#tabs button').nth(1).tap(); await until('effets', () => page.locator('dialog .cell').count()); await page.locator('dialog .cell').nth(4).tap(); ok('posé', await now(({ layerNow }) => layerNow().fx.length > 0));
   },
 };
-const SET = { projets: {}, reglages: { hash: '#ex-clown' }, effets: { hash: '#ex-clown' }, images: {}, medias: { permissions: ['camera'], args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] }, scenes: { hash: '#ex-paupiere' }, exporter: { hash: '#ex-chat' }, fenetre: { hash: '#ex-clown' }, telephone: { hash: '#ex-clown', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 },
+const SET = { projets: {}, reglages: { hash: '#ex-clown' }, effets: { hash: '#ex-clown' }, reagit: { hash: '#ex-clown' }, images: {}, medias: { permissions: ['camera'], args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] }, scenes: { hash: '#ex-paupiere' }, exporter: { hash: '#ex-chat' }, fenetre: { hash: '#ex-clown' }, telephone: { hash: '#ex-clown', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 },
   usb: { hash: '#ex-clown', permissions: ['microphone'], args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', `--use-file-for-fake-audio-capture=${join(dir, 'fm1.wav')}`] } };
 
 const site = await serve(), names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(T), left = [...names]; let bad = 0;
