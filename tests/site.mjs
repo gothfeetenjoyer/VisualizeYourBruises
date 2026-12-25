@@ -27,13 +27,16 @@ async function open(site, { hash = '', args = [], ...context } = {}) {
   const now = (fn, arg) => page.evaluate(`(async () => { const [{ S, scene, layerNow, fxNow }, core, { player }] = await Promise.all([import('./js/state.js'), import('./js/core.js'), import('./js/player.js')]); return (${fn})({ S, scene, layerNow, fxNow, player, ...core }, ${JSON.stringify(arg)}); })()`);
   return { page, b, c, now, errors, key: (k) => page.keyboard.press(k), say: (t) => page.getByText(t, { exact: true }) };
 }
+// a file dropped on the page
+const drop = (page, name, type, b64) => page.evaluate(([name, type, b]) => { const f = new File([Uint8Array.from(atob(b), (c) => c.charCodeAt(0))], name, { type }), d = new DataTransfer(); d.items.add(f); for (const t of ['dragenter', 'dragover', 'drop']) document.body.dispatchEvent(new DragEvent(t, { dataTransfer: d, bubbles: true, cancelable: true })); }, [name, type, b64]);
+const GIF = 'R0lGODlhGAAQAIEAAOYeHgAAAAAAAAAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQAFAAAACwAAAAAGAAQAAAIIgABCBxIsKDBgwgTKlzIsKHDhxAjSpxIsaLFixgzatxoMCAAIfkEARQAAQAsAAAAABgAEACBHjzmAAAAAAAAAAAACCIAAQgcSLCgwYMIEypcyLChw4cQI0qcSLGixYsYM2rcaDAgADs='; // red, then blue
 const dirty = async (x) => { await x.key('ArrowRight'); };
 
 const T = {
   async horsligne(x) {
-    const { page, c } = x, root = new URL('..', import.meta.url), text = await readFile(new URL('sw.js', root), 'utf8'), files = [...text.match(/FILES = \[(.*?)\n\]/s)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
-    const disk = []; for (const d of ['css', 'js', 'fonts', 'img']) for (const f of await readdir(new URL(d + '/', root), { recursive: true, withFileTypes: true })) if (f.isFile() && !/licences/.test(f.parentPath)) disk.push(join(f.parentPath, f.name).split('/visualizeyourbruises/').at(-1)); 
-    is('fichiers gardés', files.filter((f) => /\//.test(f.slice(2))).sort(), disk.map((f) => f.slice(f.search(/(css|js|fonts|img)\//))).sort());
+    const { page, c } = x, kept = [...(await readFile(new URL('../sw.js', import.meta.url), 'utf8')).match(/FILES = \[(.*?)\n\]/s)[1].matchAll(/'(\w+\/[^']+)'/g)].map((m) => m[1]), disk = [];
+    for (const d of ['css', 'js', 'fonts', 'img']) for (const f of await readdir(new URL(`../${d}`, import.meta.url), { recursive: true })) if (/\.\w+$/.test(f) && !f.startsWith('licences')) disk.push(`${d}/${f}`);
+    is('fichiers gardés', kept.sort(), disk.sort());
     await page.evaluate(async () => { await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready; if (!navigator.serviceWorker.controller) await new Promise((r) => navigator.serviceWorker.addEventListener('controllerchange', r, { once: true })); });
     await c.setOffline(true); const t = Date.now(); await page.reload(); await page.waitForFunction(() => document.body.dataset.view === 'home'); ok(`sans réseau en ${Date.now() - t} ms`, Date.now() - t < 6000); await until('exemples', async () => (await page.locator('.card').count()) === 8);
     await page.locator('.card .open').nth(2).click(); await until('le projet', () => page.evaluate(() => document.body.dataset.view === 'atelier')); await c.setOffline(false);
@@ -65,7 +68,7 @@ const T = {
   },
   async images(x) {
     const { page, now, key } = x; const red = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 400; c.height = 300; const g = c.getContext('2d'); g.fillStyle = '#3a7'; g.fillRect(0, 0, 400, 300); g.fillStyle = '#e22'; g.beginPath(); g.arc(200, 150, 90, 0, 7); g.fill(); return c.toDataURL('image/png').split(',')[1]; });
-    await page.evaluate((b) => { const f = new File([Uint8Array.from(atob(b), (c) => c.charCodeAt(0))], 'rond rouge.png', { type: 'image/png' }), d = new DataTransfer(); d.items.add(f); for (const t of ['dragenter', 'dragover', 'drop']) document.body.dispatchEvent(new DragEvent(t, { dataTransfer: d, bubbles: true, cancelable: true })); }, red);
+    await drop(page, 'rond rouge.png', 'image/png', red);
     await until('image posée', () => now(({ layerNow }) => layerNow()?.name === 'rond rouge')); is('un projet pour elle', await now(({ S }) => S.project.name), 'rond rouge');
     await x.page.getByText('enlever le fond').click(); await until('fond enlevé', () => now(({ layerNow }) => !!layerNow().cut));
     const cut = await now(({ media, layerNow }) => { const m = media.get(layerNow().cut), c = document.createElement('canvas'); c.width = m.w; c.height = m.h; const g = c.getContext('2d'); g.drawImage(m.source, 0, 0); const p = (u, v) => g.getImageData(u * m.w | 0, v * m.h | 0, 1, 1).data[0]; return [p(.5, .5), p(.05, .05), p(.95, .9)]; }); is('le rond reste, le fond part', cut, [255, 0, 0]);
@@ -78,6 +81,17 @@ const T = {
     await now(({ layerNow }) => { layerNow().p.x = 0; }); await page.mouse.move(f.x + f.width / 2, f.y + f.height / 2); await page.mouse.down(); await page.mouse.move(f.x + f.width * .75, f.y + f.height / 2, { steps: 5 }); await page.mouse.up(); const mx = await now(({ layerNow }) => layerNow().p.x); ok('déplacé sur l’image ' + mx, mx > .4 && mx < .6);
     // drawing
     await key('c'); await page.getByRole('button', { name: /dessin/ }).click(); await page.mouse.move(f.x + 200, f.y + 200); await page.mouse.down(); await page.mouse.move(f.x + 400, f.y + 300, { steps: 8 }); await page.mouse.up(); ok('dessiné', await now(({ media, layerNow }) => { const m = media.get(layerNow().media), c = document.createElement('canvas'); c.width = 64; c.height = 36; const g = c.getContext('2d'); g.drawImage(m.source, 0, 0, 64, 36); return g.getImageData(0, 0, 64, 36).data.some((v, i) => i % 4 === 3 && v > 40); }));
+  },
+  async medias(x) {
+    const { page, now, key } = x, moves = (what, id) => until(what, async () => { const a = await now(({ media }, id) => media.get(id)?.stamp, id); await wait(150); return a !== await now(({ media }, id) => media.get(id)?.stamp, id); });
+    await drop(page, 'néon.gif', 'image/gif', GIF); await until('le GIF est posé', () => now(({ layerNow }) => layerNow()?.name === 'néon')); await moves('le GIF bouge', await now(({ layerNow }) => layerNow().media));
+    const film = await page.evaluate(async () => { const c = document.createElement('canvas'); c.width = 64; c.height = 36; const g = c.getContext('2d'), r = new MediaRecorder(c.captureStream(20), { mimeType: 'video/webm' }), out = []; r.ondataavailable = (e) => out.push(e.data); r.start(); for (let i = 0; i < 20; i++) { g.fillStyle = `rgb(${i * 12},20,200)`; g.fillRect(0, 0, 64, 36); await new Promise((ok) => setTimeout(ok, 50)); } const end = new Promise((ok) => { r.onstop = ok; }); r.stop(); await end; return btoa(String.fromCharCode(...new Uint8Array(await new Blob(out).arrayBuffer()))); });
+    await drop(page, 'essai.webm', 'video/webm', film); await until('la vidéo est posée', () => now(({ layerNow }) => layerNow().type === 'video')); await moves('la vidéo joue', await now(({ layerNow }) => layerNow().media));
+    await key('c'); await page.getByRole('button', { name: /^caméra/ }).click(); await until('la caméra est posée', () => now(({ layerNow }) => layerNow().type === 'camera')); await moves('la caméra filme', 'camera');
+    const [d] = await Promise.all([page.waitForEvent('download'), now(() => import('./js/ui/export.js').then((m) => m.picture(true, 360)))]), f = join(dir, 'image.png'); await d.saveAs(f); const b = await readFile(f); is('une image PNG', [b.toString('latin1', 1, 4), b.readUInt32BE(16), b.readUInt32BE(20)], ['PNG', 640, 360]);
+    // the graphics card gives up, then comes back
+    await now(({ engine }) => { const e = engine.G.gl.getExtension('WEBGL_lose_context'); e.loseContext(); setTimeout(() => { const g = document.getElementById('back').getContext('2d'); g.globalAlpha = 1; g.fillRect(0, 0, 99, 99); e.restoreContext(); }, 400); }); await wait(700);
+    await until('l’image revient', () => page.evaluate(() => document.getElementById('back').getContext('2d').getImageData(0, 0, 24, 15).data.reduce((s, v, i) => (i % 4 < 3 ? s + v : s), 0) > 3000));
   },
   async scenes(x) {
     const { page, now, key } = x; is('scènes', await now(({ S }) => S.project.scenes.length), 5); await key('2'); is('la deuxième', await now(({ S }) => S.project.at), 1); ok('en passage', await now(({ player }) => !!player.from)); await until('passage fini', () => now(({ player }) => !player.from));
@@ -107,7 +121,7 @@ const T = {
     is('rien ne dépasse', await page.evaluate(() => document.documentElement.scrollWidth), 390); await page.locator('#tabs button').nth(1).tap(); await until('effets', () => page.locator('dialog .cell').count()); await page.locator('dialog .cell').nth(4).tap(); ok('posé', await now(({ layerNow }) => layerNow().fx.length > 0));
   },
 };
-const SET = { projets: {}, reglages: { hash: '#ex-clown' }, effets: { hash: '#ex-clown' }, images: {}, scenes: { hash: '#ex-paupiere' }, exporter: { hash: '#ex-chat' }, fenetre: { hash: '#ex-clown' }, telephone: { hash: '#ex-clown', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 },
+const SET = { projets: {}, reglages: { hash: '#ex-clown' }, effets: { hash: '#ex-clown' }, images: {}, medias: { permissions: ['camera'], args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] }, scenes: { hash: '#ex-paupiere' }, exporter: { hash: '#ex-chat' }, fenetre: { hash: '#ex-clown' }, telephone: { hash: '#ex-clown', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 },
   usb: { hash: '#ex-clown', permissions: ['microphone'], args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', `--use-file-for-fake-audio-capture=${join(dir, 'fm1.wav')}`] } };
 
 const site = await serve(), names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(T), left = [...names]; let bad = 0;
