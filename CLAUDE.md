@@ -24,12 +24,18 @@ other sites of the account). `main` is the site (GitHub Pages, from the branch).
 
 - `js/audio/ear.js`: the listening, pure arithmetic, run by `ear-worklet.js` on the audio thread and by Node in the tests. Two parts:
   `net.js`, a small network that tells apart kick, bass, acid, hats, claps and voices (when each starts, how loud it is), its tables in
-  `net-weights.js`; and what is counted in `ear.js` itself: tempo, drops, volume, a band of one's own. The network learned on tracks of
-  TAWA's own engine, each sound rendered apart, mixed anew, half of them heard through poor microphones; what made it (the renderer, the
-  examples, the training in JAX, the measures) is in the project's files, `visualize-your-bruises/oreille/`, with its own `LISEZMOI.md`.
-  Never trained on the player's recordings. Its front end is written twice, there and in `net.js`: change both. After any change:
-  `tests/ear.test.mjs`. A kick that comes back after a silence (the person takes it out and puts it back all the time) has a rule of its own,
-  `back()`: the network alone misses half of those. `lag.js`: how late the USB input is heard; `listen.js` measures it every minute and
+  `net-tables.js` (rename that file when the shape of the network changes: with a slow network the page can run a new file beside an
+  old one from the cache); and what is counted in `ear.js` itself: tempo, drops, volume, a band of one's own. The network learned on
+  thousands of tracks made by a copy of TAWA's own code, played as on stage by a hand that takes sounds out and puts them back, holds
+  KICK VAR, builds and drops, each sound rendered apart, mixed anew (also the kick of one track under the bass and the acid of others),
+  part of them heard through poor microphones; and on LILY's, on acids and drums that are not the FM-1's, on soft drums under pads: with TAWA
+  alone it no longer heard LILY's kicks. Only what can be heard is asked of it (`stands()`): asking for notes hidden under the kick
+  taught it to guess. What made it (the renderer, the examples, the training in JAX, the measures) is in the project's files,
+  `visualize-your-bruises/oreille/`, with its own `LISEZMOI.md`. Never trained on the player's recordings. Its front end is written
+  twice, there and in `net.js`: change both. After any change: `tests/ear.test.mjs`. A start is told when the network is sure enough
+  (`SURE`), and nothing else is asked: a kick doubted off the beat, or made to wait for its lows, was measured and is worse (it is what
+  missed the kicks KICK VAR adds, and those of a build).
+  `lag.js`: how late the USB input is heard; `listen.js` measures it every minute and
   takes the input again when it is over 45 ms (the browser's queue fills up during a set). `listen.js`: the sources (USB, a tab, a file, the demos), how easily each sound is heard (`sens`). `demo.js`: the
   loop made here, and `mime`, the same without a sound. `wires.js`: a setting pulled by a sound, `{ src, mode: hit | flow, to, gain,
   gate, up, down, every }`. In the code the hats are `air`; until version 1 of the projects `voice` was in fact the acid (`clean()` turns it).

@@ -31,6 +31,37 @@ test('la sensibilité', () => { const count = (acid) => { const ear = new Ear(44
 test('le volume de la carte son ne change rien', () => { for (const gain of [.04, .3, 1.2]) { const h = hear({ gain }); assert.ok(Math.abs(h.last.bpm - DEMO_BPM) < .8); assert.ok(Math.abs(h.of('kick').length - 56) <= 3, `${h.of('kick').length} kicks à ${gain}`); } });
 test('le retour du kick est un drop', () => { const h = hear({ loops: 3 }), d = h.of('drop').filter((t) => t > 10); assert.equal(d.length, 2); d.forEach((t, i) => assert.ok(Math.abs(t - (i + 1) * DEMO_BEATS * h.beat) < .06, `à ${t}`)); });
 test('le premier kick au retour', () => { for (const gain of [.1, .5, 1]) { const h = hear({ loops: 4, gain }), kicks = h.of('kick'); for (let n = 1; n < 4; n++) { const t = n * DEMO_BEATS * h.beat; assert.ok(near(kicks, t + .008) < .025, `retour ${n} raté à ${gain}`); } } });
+// a small machine of the tests' own: which sixteenths each sound plays, round and round, [sixteenth, note] for the acid
+function song({ kick = [], bass = [], acid = [], hat = [], steps = 64, bars = 12, bpm = 170 }) {
+  const rate = 44100, st = 60 / bpm / 4, out = new Float32Array(Math.round(bars * 16 * st * rate)); let seed = 7, bp = 0, bl = 0, ap = 0, f1 = 0, f2 = 0, hp = 0;
+  const noise = () => { seed = (seed * 16807) % 2147483647; return seed / 1073741823.5 - 1; }, since = (k, q) => { for (let b = 0; b < 8 && b <= k; b++) if (kick.includes((k - b) % steps)) return b * st + q; return 9; };
+  for (let i = 0; i < out.length; i++) {
+    const t = i / rate, k = Math.floor(t / st), q = t - k * st, on = since(k, q), stop = Math.min(1, (st - q) * 400), r = noise(), a = acid.find(([x]) => x === k % steps); let v = 0; hp = r - hp * .4;
+    if (on < 1) v += Math.tanh(4.2 * Math.sin(2 * Math.PI * (48 * on + (1 - Math.exp(-on * 34)) * 5.2))) * Math.exp(-on * 7.5) * .62 + noise() * Math.exp(-on * 500) * .35;
+    if (bass.includes(k % steps)) { bp += 49 / rate; bl += ((bp % 1) * 2 - 1 - bl) * .07 * Math.exp(-q * 9); v += bl * .75 * Math.exp(-q * 5) * stop; }
+    if (hat.includes(k % steps)) v += hp * .13 * Math.exp(-q * 30);
+    if (a) { ap += 196 * 2 ** (a[1] / 12) / rate; const cut = .05 + .32 * Math.exp(-q * 16); f1 += cut * ((ap % 1 < .5 ? 1 : -1) - f1 + .74 * (f1 - f2)); f2 += cut * (f1 - f2); v += f2 * .3 * Math.exp(-q * 4) * stop; }
+    out[i] = Math.tanh(v) * .8;
+  }
+  // of each sound: how many starts there are after the first 2 s, how many were heard within 50 ms, how many were said and are not there
+  const ev = hear({ sound: out, loops: 1 }).ev; return (kind, list) => { const real = [], heard = ev.filter((e) => e.kind === kind && e.t > 2).map((e) => e.t), there = (t, l) => l.some((x) => Math.abs(t - x) < .05); for (let k = Math.ceil(2 / st); k < bars * 16; k++) if (list.includes(k % steps)) real.push(k * st); return { all: real.length, found: real.filter((t) => there(t, heard)).length, wrong: heard.filter((t) => !there(t, real)).length }; };
+}
+const BEATS = Array.from({ length: 16 }, (_, i) => i * 4), OFF = BEATS.map((k) => k + 2), ROLL = Array.from({ length: 64 }, (_, i) => i).filter((k) => k % 4);
+const LINE = [0, 16, 32, 48].flatMap((b) => [[0, 0], [2, 3], [3, 0], [5, 7], [6, 5], [8, 0], [10, 3], [11, 10], [13, 7], [14, 3]].map(([k, n]) => [b + k, n])), PLAYED = LINE.map(([k]) => k);
+test('les kicks ajoutés entre les temps', () => { const kick = [...BEATS, 46, 61, 63], h = song({ kick, bass: ROLL, acid: LINE, hat: OFF })('kick', kick); assert.ok(h.found >= h.all * .85, `${h.found} kicks sur ${h.all}`); assert.ok(h.wrong <= 3, `${h.wrong} kicks en trop`); });
+test('l’acide n’est pas une basse, la basse n’est pas un acide', () => {
+  const a = song({ kick: BEATS, acid: LINE }), b = song({ kick: BEATS, bass: OFF }), h = a('acid', PLAYED), n = b('bass', OFF); assert.ok(h.found >= h.all * .9, `${h.found} notes d’acide sur ${h.all}`); assert.ok(n.found >= n.all * .9, `${n.found} basses sur ${n.all}`);
+  assert.ok(a('bass', []).wrong <= 3, `${a('bass', []).wrong} basses dans l’acide`); assert.ok(b('acid', []).wrong <= 3, `${b('acid', []).wrong} acides dans la basse`); assert.ok(a('kick', BEATS).wrong <= 3, `${a('kick', BEATS).wrong} kicks dans l’acide`);
+});
+test('une batterie douce sous des nappes', () => { // LILY, not a techno: a round kick without a click, a brush, chords that hold
+  const rate = 44100, st = 60 / 84 / 4, out = new Float32Array(24 * rate), kicks = [], brush = []; let seed = 3, b = 0; const noise = () => { seed = (seed * 16807) % 2147483647; return seed / 1073741823.5 - 1; }; for (let k = 0; k * st < 23.5; k++) if ([0, 7, 10].includes(k % 16)) kicks.push(k * st); else if (k % 16 === 4 || k % 16 === 12) brush.push(k * st);
+  for (let i = 0; i < out.length; i++) {
+    const t = i / rate, on = (l) => { let q = 9; for (const x of l) if (x <= t) q = t - x; return q; }, k = on(kicks), c = on(brush); let v = 0; b += (noise() - b) * .3;
+    for (const n of [0, 3, 7, 12]) v += Math.sin(2 * Math.PI * 220 * 2 ** (n / 12) * t + n) * .035 * (1 + .3 * Math.sin(t * .7 + n)); if (k < 2) v += Math.sin(2 * Math.PI * (52 * k + (1 - Math.exp(-k * 30)) * .7)) * (1 - Math.exp(-k * 600)) * Math.exp(-k * 7) * .4; if (c < 1) v += b * (1 - Math.exp(-c * 300)) * Math.exp(-c * 14) * .3; out[i] = v;
+  }
+  const h = hear({ sound: out, loops: 1 }).of('kick').filter((t) => t > 2), real = kicks.filter((t) => t > 2), found = real.filter((t) => near(h, t) < .05).length, wrong = h.filter((t) => near(real, t) > .05).length;
+  assert.ok(found >= real.length * .85, `${found} kicks sur ${real.length}`); assert.ok(wrong <= 3, `${wrong} kicks en trop`);
+});
 test('le souffle de l’entrée ne déclenche rien', () => { const h = hear({ gain: 0, noise: .0006 }); assert.equal(h.ev.length, 0); });
 test('le retard entre deux écoutes du même son', () => {
   const at = Math.round(5 * 44100), loud = (from) => Float32Array.from(new Loud(44100).run(SOUND.subarray(from, from + 44100)).slice(0, 650)), a = loud(at); assert.equal(a.length, 650);

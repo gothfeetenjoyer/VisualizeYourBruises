@@ -45,8 +45,9 @@ export class Wires {
       v = clamp((clamp(v) - w.gate) / (1 - Math.min(.95, w.gate))) * w.gain;
       return m.e = clamp(m.e + (v - m.e) * (1 - Math.exp(-sig.dt * 2300 / Math.max(8, v > m.e ? w.up : w.down))));
     }
+    // from the picture that shows it, at its full height: the ear may have needed 10 ms or 40 to be sure of it
     const on = w.src === 'chance' ? 'beat' : w.src;
-    for (const h of sig.hits) if (h.kind === on && h.s >= w.gate && m.count++ % (w.every || 1) === 0) { m.from = m.e; m.t0 = h.t; m.s = w.src === 'chance' ? hash(h.beat + key.length * 7.7) : clamp((.6 + .4 * h.s) * w.gain); }
+    for (const h of sig.hits) if (h.kind === on && h.s >= w.gate && m.count++ % (w.every || 1) === 0) { m.from = m.e; m.t0 = Math.max(h.t, sig.t); m.s = w.src === 'chance' ? hash(h.beat + key.length * 7.7) : clamp((.6 + .4 * h.s) * w.gain); }
     const x = (sig.t - m.t0) * 1000, up = w.up < 17 ? 0 : w.up; // shorter than a picture: at once
     if (w.src === 'chance') return m.e = x < w.up ? m.from + (m.s - m.from) * (x / w.up) : m.s;
     if (x < 0) return m.e;
