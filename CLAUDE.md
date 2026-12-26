@@ -56,6 +56,13 @@ other sites of the account). `main` is the site (GitHub Pages, from the branch).
 - `js/app.js`: the loop, and the quality that follows what the graphics card can do.
 - `sw.js`: the site without the network; its list of files is checked by `tests/site.mjs`: a file added goes there.
 
+## The bench of the README
+
+The person asked for it: « L'écoute, mesurée » in `README.md` is measured again after **every** training or change to the ear, before the push,
+with a new line in the table of the versions. The other column says « outils similaires »: never the name of a tool, there or in a commit.
+The bench is `sim/banc.py` in the project's files (`visualize-your-bruises/oreille/`, how to run it in its `LISEZMOI.md`); it writes between
+the two `banc` marks. Its 40 minutes are kept for it: never learned from, no threshold chosen on them. If a number goes down, say so.
+
 ## Before pushing
 
 ```
