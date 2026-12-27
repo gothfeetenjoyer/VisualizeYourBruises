@@ -33,12 +33,15 @@ other sites of the account). `main` is the site (GitHub Pages, from the branch).
   taught it to guess. What made it (the renderer, the examples, the training in JAX, the measures) is in the project's files,
   `visualize-your-bruises/oreille/`, with its own `LISEZMOI.md`. Never trained on the player's recordings. Its front end is written
   twice, there and in `net.js`: change both. After any change: `tests/ear.test.mjs`. A start is told when the network is sure enough
-  (`SURE`), and nothing else is asked: a kick doubted off the beat, or made to wait for its lows, was measured and is worse (it is what
-  missed the kicks KICK VAR adds, and those of a build).
+  (`SURE`); a kick at once when it is plain, or after 2 to 5 answers in a row that are a little less sure (`KICK`): with the kick taken
+  out, the first instant of a lone bass or acid note looks like one, while a soft kick is never quite sure but lasts. Nothing else is
+  asked: a kick doubted off the beat, or made to wait for its lows, was measured and is worse (it is what missed the kicks KICK VAR
+  adds, and those of a build).
   `lag.js`: how late the USB input is heard; `listen.js` measures it every minute and
   takes the input again when it is over 45 ms (the browser's queue fills up during a set). `listen.js`: the sources (USB, a tab, a file, the demos), how easily each sound is heard (`sens`). `demo.js`: the
   loop made here, and `mime`, the same without a sound. `wires.js`: a setting pulled by a sound, `{ src, mode: hit | flow, to, gain,
-  gate, up, down, every }`. In the code the hats are `air`; until version 1 of the projects `voice` was in fact the acid (`clean()` turns it).
+  gate, up, down, every }`; sounds less than a quarter of a second apart make it fall faster, so that each kick of KICK VAR is seen
+  (`tests/wires.test.mjs`). In the code the hats are `air`; until version 1 of the projects `voice` was in fact the acid (`clean()` turns it).
 - `js/gfx/effects.js`: the effects, one `add(family, id, name, settings, wires, shader, more)` each. A shader is `vec4 fx(vec2 v)`, colours
   premultiplied, `p_<setting>` its settings, `ph` its own clock, `px` a pixel at 1080 lines: sizes are written in those pixels, so
   a picture looks the same at every quality. `motifs.js`: pictures from nothing. `engine.js`: layers, copies, movements, chains,

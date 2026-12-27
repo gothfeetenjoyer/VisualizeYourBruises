@@ -41,39 +41,51 @@ Chaque case dit « trouvés / justes », en %. Trouvés : sur 100 sons joués, c
 <!-- banc -->
 | son | outils similaires | cette page |
 | --- | --- | --- |
-| kick | 80,5 / 47,2 | **99,8 / 99,7** |
-| clap | 83,1 / 32,2 | **98,9 / 99,8** |
-| charley | 94,6 / 68,1 | **99,6 / 99,7** |
-| basse | 92,9 / 36,9 | **98,1 / 98,2** |
-| acide | 93,3 / 65,0 | **98,2 / 97,5** |
-| retard du kick, la moitié du temps | 61 ms | **10 ms** |
+| kick | 80,5 / 47,2 | **99,8 / 99,8** |
+| clap | 83,1 / 32,2 | **99,1 / 99,8** |
+| charley | 94,6 / 68,1 | **99,6 / 99,8** |
+| basse | 92,9 / 36,9 | **98,5 / 97,8** |
+| acide | 93,3 / 65,0 | **98,2 / 97,9** |
+| retard du kick, la moitié du temps | 61 ms | **11 ms** |
 
 Les kicks, selon le moment (trouvés) :
 
 | moment | outils similaires | cette page |
 | --- | --- | --- |
 | kick régulier | 93,6 | **99,9** |
-| kicks ajoutés (KICK VAR) | 75,0 | **99,8** |
+| kicks ajoutés (KICK VAR) | 75,0 | **99,9** |
 | montée du drop | 74,5 | **99,8** |
-| rouleaux | 58,9 | **99,3** |
-| retour du kick après une coupure | 76,0 | **100,0** |
+| rouleaux | 58,9 | **99,4** |
+| retour du kick après une coupure | 76,0 | **98,8** |
 
 Les progrès, version par version :
 
 | version | kick | clap | charley | basse | acide |
 | --- | --- | --- | --- | --- | --- |
+| 1.4 | 99,8 / 99,8 | 99,1 / 99,8 | 99,6 / 99,8 | 98,5 / 97,8 | 98,2 / 97,9 |
 | 1.3 | 99,8 / 99,7 | 98,9 / 99,8 | 99,6 / 99,7 | 98,1 / 98,2 | 98,2 / 97,5 |
 | 1.2 | 63,1 / 90,5 | 76,9 / 93,8 | 95,9 / 77,8 | 91,5 / 68,8 | 93,7 / 76,6 |
 | 1.1 | 62,3 / 91,6 | 76,9 / 93,8 | 95,9 / 77,8 | 91,5 / 68,8 | 93,7 / 76,6 |
+
+Vingt-cinq minutes jouées comme un set, avec le kick coupé puis remis en fin de phrase et KICK VAR :
+
+| kick | trouvés / justes | faux kicks en 10 minutes | kicks ratés en 10 minutes |
+| --- | --- | --- | --- |
+| version 1.4 | 99,7 / 99,8 | 4,1 | 6,4 |
+| version 1.3 | 99,7 / 99,7 | 7,1 | 7,5 |
+| version 1.2 | 62,6 / 92,0 | 119,7 | 818,4 |
+| version 1.1 | 62,2 / 92,5 | 111,0 | 825,6 |
+| outils similaires | 77,8 / 57,6 | 1251,9 | 484,3 |
 <!-- /banc -->
 
 Ce qu'il faut savoir pour lire ces chiffres :
 
 - La méthode « outils similaires » a été refaite d'après l'un d'eux, avec les seuils et les bandes qui lui réussissent le mieux sur ce test. En direct, il n'a pas de détecteur de basse ni d'acide : c'est sa meilleure bande de fréquences qui compte ici.
-- Notre réseau a appris sur d'autres morceaux de TAWA, donc il joue à domicile. Ces 40 minutes n'ont jamais servi à l'entraîner ni à le régler.
+- Notre réseau a appris sur d'autres morceaux de TAWA, donc il joue à domicile. Ces 40 minutes et les 25 autres n'ont jamais servi à l'entraîner, et ses seuils sont choisis sur d'autres morceaux. Pour la version 1.4, elles ont fait refuser un premier réglage, qui ratait trop de retours de kick.
 - Le retard est celui de la reconnaissance seule : l'entrée audio et l'écran ajoutent le leur.
 - Le test se fait avec un son direct, comme l'entrée USB. Avec un micro posé dans la pièce, il se trompe plus, surtout sur l'acide.
-- Le tableau est refait à chaque nouvel entraînement, sur les mêmes 40 minutes.
+- De la 1.3 à la 1.4, trois chiffres baissent un peu : les basses justes, les retours de kick (2 ratés sur 167) et le retard, 1 ms de plus. C'est le prix des faux kicks en moins.
+- Le tableau est refait à chaque nouvel entraînement, sur les mêmes minutes.
 
 ## Raccourcis
 

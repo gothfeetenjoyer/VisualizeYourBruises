@@ -31,7 +31,7 @@ export class Wires {
   }
   // 0..1: how far the wire pulls now
   pull(key, w) {
-    const { sig } = this; let m = this.mem.get(key); if (!m) this.mem.set(key, m = { e: 0, from: 0, s: 0, t0: -99, count: 0, n: 0, r: .5 });
+    const { sig } = this; let m = this.mem.get(key); if (!m) this.mem.set(key, m = { e: 0, from: 0, s: 0, t0: -99, h: -99, quick: 1e9, count: 0, n: 0, r: .5 });
     if (m.n === this.n) return m.e; m.n = this.n;
     const def = SRC[w.src]; if (!def) return 0;
     if (w.src === 'slow') return m.e = .5 - .5 * Math.cos(2 * Math.PI * sig.beat / (4 * (w.bars || 1)));
@@ -47,11 +47,15 @@ export class Wires {
     }
     // from the picture that shows it, at its full height: the ear may have needed 10 ms or 40 to be sure of it
     const on = w.src === 'chance' ? 'beat' : w.src;
-    for (const h of sig.hits) if (h.kind === on && h.s >= w.gate && m.count++ % (w.every || 1) === 0) { m.from = m.e; m.t0 = Math.max(h.t, sig.t); m.s = w.src === 'chance' ? hash(h.beat + key.length * 7.7) : clamp((.6 + .4 * h.s) * w.gain); }
+    for (const h of sig.hits) if (h.kind === on && h.s >= w.gate && m.count++ % (w.every || 1) === 0) {
+      // sounds close together (KICK VAR, a roll): the setting falls faster, so that each one is seen and not only the first
+      const gap = (h.t - m.h) * 1000; m.quick = gap > 0 && gap < 250 ? gap * 1.35 : 1e9; m.h = h.t;
+      m.from = m.e; m.t0 = Math.max(h.t, sig.t); m.s = w.src === 'chance' ? hash(h.beat + key.length * 7.7) : clamp((.6 + .4 * h.s) * w.gain);
+    }
     const x = (sig.t - m.t0) * 1000, up = w.up < 17 ? 0 : w.up; // shorter than a picture: at once
     if (w.src === 'chance') return m.e = x < w.up ? m.from + (m.s - m.from) * (x / w.up) : m.s;
     if (x < 0) return m.e;
-    const fall = m.s * Math.exp(-Math.max(0, x - up) * 2.3 / Math.max(10, w.down));
+    const fall = m.s * Math.exp(-Math.max(0, x - up) * 2.3 / Math.max(10, Math.min(w.down, m.quick)));
     return m.e = x < up ? Math.max(m.from * (1 - x / up), m.s * x / up) : fall;
   }
   value(id, key, base, w) { return w ? base + (w.to - base) * this.pull(id + '.' + key, w) * this.depth : base; }

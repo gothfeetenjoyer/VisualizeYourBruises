@@ -53,6 +53,12 @@ test('l’acide n’est pas une basse, la basse n’est pas un acide', () => {
   const a = song({ kick: BEATS, acid: LINE }), b = song({ kick: BEATS, bass: OFF }), h = a('acid', PLAYED), n = b('bass', OFF); assert.ok(h.found >= h.all * .9, `${h.found} notes d’acide sur ${h.all}`); assert.ok(n.found >= n.all * .9, `${n.found} basses sur ${n.all}`);
   assert.ok(a('bass', []).wrong <= 3, `${a('bass', []).wrong} basses dans l’acide`); assert.ok(b('acid', []).wrong <= 3, `${b('acid', []).wrong} acides dans la basse`); assert.ok(a('kick', BEATS).wrong <= 3, `${a('kick', BEATS).wrong} kicks dans l’acide`);
 });
+test('le kick coupé, une note qui part toute seule n’est pas un kick', () => { // as in the player's sets: a pause at the end of the phrase, the bass or the acid alone out of the silence (version 1.3 heard 5, 1 and 9 kicks too many)
+  const kick = BEATS.filter((k) => k < 44), alone = [44, 48, 51, 56, 58, 62], tune = LINE.filter(([k]) => k < 44);
+  for (const [name, most, parts] of [['acide', 3, { bass: ROLL.filter((k) => k < 44), acid: [...tune, ...alone.map((k, i) => [k, [0, 7, 3, 12, 0, 5][i]])] }], ['basse', 1, { acid: tune, bass: [...ROLL.filter((k) => k < 44), ...alone] }], ['les deux', 7, { acid: [...tune, ...alone.map((k) => [k, 0])], bass: [...ROLL.filter((k) => k < 44), ...alone] }]]) {
+    const h = song({ kick, hat: OFF.filter((k) => k < 44), ...parts })('kick', kick); assert.ok(h.found >= h.all - 1, `${name} : ${h.found} kicks sur ${h.all}`); assert.ok(h.wrong <= most, `${name} : ${h.wrong} kicks en trop`);
+  }
+});
 test('une batterie douce sous des nappes', () => { // LILY, not a techno: a round kick without a click, a brush, chords that hold
   const rate = 44100, st = 60 / 84 / 4, out = new Float32Array(24 * rate), kicks = [], brush = []; let seed = 3, b = 0; const noise = () => { seed = (seed * 16807) % 2147483647; return seed / 1073741823.5 - 1; }; for (let k = 0; k * st < 23.5; k++) if ([0, 7, 10].includes(k % 16)) kicks.push(k * st); else if (k % 16 === 4 || k % 16 === 12) brush.push(k * st);
   for (let i = 0; i < out.length; i++) {

@@ -10,7 +10,10 @@ export const EVENTS = ['kick', 'bass', 'voice', 'air', 'clap', 'volume', 'mine',
 export const LEVELS = ['bass', 'voice', 'air', 'volume', 'mine', 'acid'];
 // how sure the network must be that each of HEARS has just started, and the least time between two of them, in seconds
 // (it is sure at once of a plain start, a few hundredths of a second later of one hidden under the others)
-const SURE = [.95, .8, .8, .82, .88], GAP = [.04, .06, .06, .04, .07];
+const SURE = [0, .8, .8, .82, .88], GAP = [.04, .06, .06, .04, .07];
+// a kick is told as soon as the network is this sure, or a little less but for 2 to 5 answers in a row (6 ms each): a note of the bass or the
+// acid that starts alone, the kick taken out, looks like a kick for an instant only; a soft kick is never quite sure, but it lasts
+const KICK = [.98, .9, .8, .7, .55];
 // without a kick for AWAY beats, it was taken out: the beat stays where it was
 const AWAY = 1.6;
 export const SPECTRUM = 64;
@@ -146,7 +149,7 @@ export class Ear {
     this.rate = rate; this.hop = hop; this.dt = hop / rate; this.t = 0; this.n = 0; this.k = 0;
     this.b = {}; for (const n of NAMES) this.b[n] = new Band(BANDS[n], rate);
     this.decay = Math.exp(-this.dt / 7); this.range = { volume: new Range(this.dt, 1e-3), mine: new Range(this.dt, 6e-4) }; this.pick = { volume: new Picker(.2, .07), mine: new Picker(.18, .06) };
-    this.net = new Net(rate); this.heard = HEARS.map(() => ({ was: 0, t: -9 })); this.sens = {};
+    this.net = new Net(rate); this.heard = HEARS.map(() => ({ was: 0, t: -9, run: KICK.map(() => 0) })); this.sens = {};
     this.spec = new Spectrum(rate); this.tempo = new Tempo(rate / hop / 4); this.odf = 0; this.lastDrop = -9; this.kicks = 0; this.kicked = -9; this.loud = 0;
     this.full = 0; this.gone = 0; this.quiet = 0; this.low = 0; this.level = Object.fromEntries(LEVELS.map((k) => [k, 0])); this.events = [];
   }
@@ -193,9 +196,12 @@ export class Ear {
       const h = heard[i], p = net.start[i], ease = ((this.sens[k] ?? .5) - .5) * 6;
       // the voices: it knows when there are some much better than when each word starts
       if (k === 'voice') { const lv = L.voice = clamp((net.level[i] - .3) / .4 * 2 ** (ease / 2)); if (lv < .25) h.was = 0; else if (lv > .5 && !h.was) { h.was = 1; this.hit(k, .5 + .5 * lv, at); } return; }
-      const th = 1 / (1 + (1 / SURE[i] - 1) * Math.exp(ease)), lv = Math.min(1, net.level[i] ** 2 * 2 ** (ease / 2)); if (k in L) L[k] = lv;
-      if (k === 'kick') { this.odf = Math.max(this.odf, p - h.was); h.was = p; } // the tempo listens to its starts
-      if (p > th && t - h.t > GAP[i]) { h.t = t; if (k === 'kick') this.kick(.6 + .4 * p, at); else this.hit(k, .35 + .65 * lv, at); }
+      const least = (sure) => 1 / (1 + (1 / sure - 1) * Math.exp(ease)), lv = Math.min(1, net.level[i] ** 2 * 2 ** (ease / 2)); if (k in L) L[k] = lv;
+      if (k === 'kick') {
+        this.odf = Math.max(this.odf, p - h.was); h.was = p; // the tempo listens to its starts
+        let since = -1; KICK.forEach((sure, n) => { h.run[n] = p > Math.max(.5, least(sure)) ? h.run[n] + 1 : 0; if (h.run[n] > n) since = n; });
+        if (since >= 0 && t - h.t > GAP[i]) { h.t = t; this.kick(.6 + .4 * p, at - since * HOP / this.rate); }
+      } else if (p > least(SURE[i]) && t - h.t > GAP[i]) { h.t = t; this.hit(k, .35 + .65 * lv, at); }
     });
   }
   beatOut() { if (this.n % 4 === 3) { this.tempo.add(this.odf, this.t); this.odf = 0; } this.tempo.work(8); }
