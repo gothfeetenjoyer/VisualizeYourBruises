@@ -17,13 +17,13 @@ window.bench = {
   size(w, h) { canvas.width = w; canvas.height = h; },
   async image(id, url) { const im = new Image(); im.src = url; await im.decode(); const b = await createImageBitmap(im); pics[id] = { id, w: b.width, h: b.height, source: b, stamp: 1 }; },
   // plays a project for some pictures, then gives what it shows, small
-  async play(project, { n = 30, fps = 30, boost = 1, from = null, k = 1, kind = 0, at = null, keep = [] } = {}) {
+  async play(project, { n = 30, fps = 30, boost = 1, from = null, k = 1, kind = 0, at = null, keep = [], url = ['image/jpeg', .9] } = {}) {
     const v = new View(canvas.width, canvas.height, boost), sc = project.scenes[project.at], out = []; if (at !== null) t = at;
     for (let i = 0; i < n; i++) {
       const t0 = t; t += 1 / fps; const hits = []; mime(t0, t, hits); const lv = mimeLevels(t); mimeSpectrum(t, lv, E.spectrum);
       const sig = { t, dt: 1 / fps, hits, lv, beat: t * DEMO_BPM / 60, kick: hits.some((h) => h.kind === 'kick') ? 1 : 0, alive: true };
       wires.begin(sig); E.begin(sig); E.draw(v, project, sc, { from: from === null ? null : project.scenes[from], k, kind });
-      if (keep.includes(i) || i === n - 1) out.push(canvas.toDataURL('image/jpeg', .9)); // at once: the page empties it afterwards
+      if (keep.includes(i) || i === n - 1) out.push(canvas.toDataURL(...url)); // at once: the page empties it afterwards
       await new Promise((r) => setTimeout(r)); // lets the programs and what the trackers read be ready
     }
     E.forget(v); return out;

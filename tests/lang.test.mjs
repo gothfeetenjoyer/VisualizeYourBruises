@@ -13,6 +13,6 @@ test('en anglais : tous les noms sont traduits', () => {
   for (const d of [...Object.values(EFFECTS), ...Object.values(MOTIFS), { p: [...COLOUR, ...MOVE, ...PLACE, ...REPEAT, ...WORD] }]) said.push(d.name, d.warn, ...d.p.flatMap((q) => [q.n, ...(q.o || [])]));
   missed.clear(); for (const s of said) if (s) tr(s); assert.deepEqual([...missed], []);
 });
-test('en anglais : les exemples', () => { missed.clear(); const E = examples(); assert.equal(E[0].name, 'sleepless night'); assert.deepEqual([...missed], []); });
+test('en anglais : les exemples', () => { missed.clear(); const E = examples(); assert.equal(E.find((p) => p.id === 'ex-blanche').name, 'sleepless night'); assert.deepEqual([...missed], []); });
 test('en anglais : une phrase avec quelque chose dedans', () => { assert.equal(tr('Ouvrir ce soir'), 'Open ce soir'); assert.equal(tr('  annuler '), '  cancel '); assert.equal(tr('1 à 9'), '1 to 9'); assert.equal(tr('BPM'), 'BPM'); });
 test('en anglais : rien n’est vide, rien n’est dit deux fois', () => { for (const [fr, en] of [...Object.entries(WORDS), ...SHAPES]) assert.ok(fr && en, `${fr} = ${en}`); for (const [fr, en] of SHAPES) assert.equal((fr.match(/[*~]/g) || []).length, (en.match(/[*~]/g) || []).length, fr); });

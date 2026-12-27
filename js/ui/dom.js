@@ -1,6 +1,8 @@
 // The small things every part of the interface is made of: elements, icons, menus, dialogs, short messages.
 import { asIs, lang, tr } from '../lang.js';
 export const $ = (s, el = document) => el.querySelector(s);
+// how wide a scroll bar is here: what is in a list ends on the same edge with or without it
+{ const b = document.createElement('div'); b.style.cssText = 'position:absolute;visibility:hidden;width:60px;height:60px;overflow:auto;scrollbar-width:thin;scrollbar-gutter:stable'; document.documentElement.append(b); document.documentElement.style.setProperty('--bar', b.offsetWidth - b.clientWidth + 'px'); b.remove(); }
 
 // h('button#go.big', { onclick, 'aria-label': 'x' }, 'text', child). The texts are said in the language of the page, those in asIs() are left alone
 const TOLD = ['title', 'aria-label', 'placeholder'];
@@ -45,7 +47,7 @@ export const iconButton = (i, label, onclick, { cls = '', solid, ...more } = {})
 
 // a row of choices, one of them on
 export function segments(options, value, onpick, { cols, label } = {}) {
-  const el = h('.seg', { role: 'radiogroup', 'aria-label': label, style: { gridTemplateColumns: cols ? `repeat(${cols}, minmax(0, 1fr))` : `repeat(${options.length}, minmax(auto, 1fr))` } });
+  const el = h('.seg', { role: 'radiogroup', 'aria-label': label, style: { gridTemplateColumns: cols ? `repeat(${cols}, minmax(0, 1fr))` : `repeat(${options.length}, auto)` } }); // without a number of columns, as much air on each side of every word
   const whole = (i) => (cols && i && i % cols === 0 && i === options.length - 1 ? { gridColumn: '1 / -1' } : null); // the last one, alone on its line
   const draw = (v) => el.replaceChildren(...options.map(([k, name], i) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(k === v), style: whole(i), onclick: () => { draw(k); onpick(k); } }, name)));
   draw(value); return el;
@@ -60,13 +62,13 @@ let open = null;
 export function closeMenu() { open?.close(); }
 export function menu(anchor, items, { width, onclose } = {}) {
   closeMenu();
-  const el = h('.menu', { role: 'menu', tabIndex: -1, style: width ? { width: width + 'px' } : {} });
+  const el = h('.menu', { class: items.some((it) => it?.icon) ? 'pics' : '', role: 'menu', tabIndex: -1, style: width ? { width: width + 'px' } : {} });
   for (const it of items) {
     if (!it) continue;
     if (it === '-') { el.append(h('hr')); continue; }
     if (it.title) { el.append(h('p', null, it.title)); continue; }
     if (it.el) { el.append(it.el); continue; }
-    el.append(h('button', { type: 'button', role: it.on === undefined ? 'menuitem' : 'menuitemradio', 'aria-checked': it.on === undefined ? undefined : String(!!it.on), class: (it.on ? 'on ' : '') + (it.cls || ''), disabled: it.disabled, onclick: () => { if (!it.stay) close(); it.do?.(); } }, it.icon && icon(it.icon, 16), h('span', { style: it.font ? { fontFamily: `"${it.font}"` } : {} }, it.text), it.hint && h('small', null, it.hint)));
+    el.append(h('button', { type: 'button', role: it.on === undefined ? 'menuitem' : 'menuitemradio', 'aria-checked': it.on === undefined ? undefined : String(!!it.on), class: (it.on ? 'on ' : '') + (it.cls || ''), disabled: it.disabled, onclick: () => { if (!it.stay) close(); it.do?.(); } }, it.icon && icon(it.icon, 18), h('span', { style: it.font ? { fontFamily: `"${it.font}"` } : {} }, it.text), it.hint && h(/^(Ctrl|Suppr)/.test(it.hint) ? 'kbd' : 'small', null, it.hint)));
   }
   const host = anchor.closest?.('dialog[open]') || document.body; host.append(el);
   const a = anchor.getBoundingClientRect(), b = el.getBoundingClientRect(), W = innerWidth, H = innerHeight, below = H - a.bottom - 12, above = a.top - 12;

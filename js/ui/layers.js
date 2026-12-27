@@ -88,6 +88,8 @@ export function render() {
   list.append(h('label.lrow.bg', { class: sc.bg ? '' : 'off' }, h('span.th', { style: { background: sc.bg || 'transparent' } }, bg), h('span.nm', null, 'fond'), iconButton(sc.bg ? 'eye' : 'noeye', sc.bg ? 'Fond transparent' : 'Remettre un fond', (e) => { e.preventDefault(); edit(() => { sc.bg = sc.bg ? '' : '#0a0809'; }); })));
   const at = box.querySelector('.list')?.scrollTop || 0;
   box.replaceChildren(h('header', null, h('h2', null, 'calques'), iconButton('plus', 'Ajouter un calque', () => addLayer())), list, h('footer', null, button('calque', () => addLayer(), { icon: 'plus', cls: 'line' }), button('effet', () => addEffect(), { icon: 'plus', cls: 'line', disabled: !S.layer })));
-  list.scrollTop = at; thumbs.clear();
+  list.scrollTop = at; thumbs.clear(); long();
 }
+// more than the list can show: a scroll bar comes, the rows leave it its place
+const long = () => { const l = box.querySelector('.list'); l?.classList.toggle('long', l.scrollHeight > l.clientHeight); }; new ResizeObserver(long).observe(box);
 for (const e of ['project', 'edit', 'select', 'scene']) on(e, render);

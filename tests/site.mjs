@@ -18,16 +18,17 @@ const dir = await mkdtemp(join(tmpdir(), 'vyb-')), here = (f) => fileURLToPath(n
 const wav = (rate = 48000) => { const d = demo(rate), b = Buffer.alloc(44 + d.length * 2); b.write('RIFF', 0); b.writeUInt32LE(36 + d.length * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(d.length * 2, 40); d.forEach((v, i) => b.writeInt16LE(Math.round(Math.max(-1, Math.min(1, v)) * 32767), 44 + i * 2)); return b; };
 await writeFile(join(dir, 'fm1.wav'), wav());
 
-// a page at work: modules of the page are reached with use(name, fn): the very ones it runs with
+// a page at work, the workshop unless `at` says another; now() runs in it, with the very modules it runs with
 // plugs: what is plugged in its MIDI made of nothing (fake-midi.js); 'TAWA' is an FM-1 that answers (fake-fm1.js)
-async function open(site, { hash = '', args = [], plugs = [], ...context } = {}) {
+async function open(site, { at = 'atelier.html', hash = '', args = [], plugs = [], still = false, ...context } = {}) {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required', ...args] });
   const c = await b.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true, locale: 'fr-FR', ...context }), errors = [], page = await c.newPage();
   const listen = (p) => { p.on('console', (m) => { if (m.type() === 'error' || /INVALID_|WebGL: /.test(m.text())) errors.push(m.text()); }); p.on('pageerror', (e) => errors.push(e.stack)); }; listen(page);
   await c.addInitScript(() => { for (const [k, v] of [['vyb-qualite', '360'], ['vyb-film-taille', '360']]) if (localStorage.getItem(k) === null) localStorage.setItem(k, v); });
+  if (still) await c.addInitScript(() => { const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (kind, ...more) { return /webgl/.test(kind) ? null : get.call(this, kind, ...more); }; });
   for (const f of ['fake-fm1.js', 'fake-midi.js']) await c.addInitScript({ path: here(f) });
   await c.addInitScript(([plugs, data]) => { if (window === window.top) window.fakeMidi.plugs = plugs.map((name) => ({ name, answers: name.includes('TAWA') ? window.fakeFm1(data, () => performance.now()) : null })); }, [plugs, JSON.parse(await readFile(here('fm1.json'), 'utf8'))]);
-  await page.goto(site.url + hash); await page.waitForFunction(() => document.body.dataset.view !== 'wait');
+  await page.goto(site.url + at + hash); await page.waitForFunction(() => document.body.dataset.view !== 'wait');
   const now = (fn, arg) => page.evaluate(`(async () => { const [{ S, edit, scene, layerNow, fxNow }, core, { player }] = await Promise.all([import('./js/state.js'), import('./js/core.js'), import('./js/player.js')]); return (${fn})({ S, edit, scene, layerNow, fxNow, player, ...core }, ${JSON.stringify(arg)}); })()`);
   const midi = () => page.evaluate(() => { const F = window.fakeMidi; return { asked: F.asked, open: F.frames.size > 0, frames: document.querySelectorAll('iframe').length }; }), send = (name, ...bytes) => page.evaluate(([name, bytes]) => window.fakeMidi.send(name, ...bytes), [name, bytes]);
   return { page, b, c, now, errors, midi, send, key: (k) => page.keyboard.press(k), say: (t) => page.getByText(t, { exact: true }) };
@@ -45,18 +46,23 @@ const T = {
   async horsligne(x) {
     const { page, c } = x, kept = [...(await readFile(new URL('../sw.js', import.meta.url), 'utf8')).match(/FILES = \[(.*?)\n\]/s)[1].matchAll(/'(\w+\/[^']+)'/g)].map((m) => m[1]), disk = [];
     for (const d of ['css', 'js', 'fonts', 'img']) for (const f of await readdir(new URL(`../${d}`, import.meta.url), { recursive: true })) if (/\.\w+$/.test(f) && !f.startsWith('licences')) disk.push(`${d}/${f}`);
-    is('fichiers gardés', kept.sort(), disk.filter((f) => !/^img\/(apercu|chat|clown|oeil|visage)\./.test(f)).sort());
+    is('fichiers gardés', kept.sort(), disk.filter((f) => !/^img\/((apercu|atelier|accueil|chat|clown|essai|main|oeil|visage)\.|(ex|essai)\/)/.test(f)).sort());
     await page.evaluate(async () => { await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready; if (!navigator.serviceWorker.controller) await new Promise((r) => navigator.serviceWorker.addEventListener('controllerchange', r, { once: true })); });
-    await c.setOffline(true); const t = Date.now(); await page.reload(); await page.waitForFunction(() => document.body.dataset.view === 'home'); ok(`sans réseau en ${Date.now() - t} ms`, Date.now() - t < 9000); await until('exemples', async () => (await page.locator('.card').count()) === 10);
-    await page.locator('.card .open').nth(2).click(); await until('le projet', () => page.evaluate(() => document.body.dataset.view === 'atelier')); await c.setOffline(false);
+    await c.setOffline(true); const t = Date.now(); await page.reload(); await page.waitForFunction(() => document.body.dataset.view === 'home'); ok(`sans réseau en ${Date.now() - t} ms`, Date.now() - t < 9000); await until('exemples', async () => (await page.locator('.card').count()) === 12);
+    await page.locator('.card .open').nth(2).click(); await until('le projet', () => page.evaluate(() => document.body.dataset.view === 'atelier'));
+    await page.goto(page.url().replace(/atelier.*/, '')); ok('l’accueil sans réseau', await page.getByRole('heading', { level: 1 }).isVisible()); await wait(500); await c.setOffline(false);
+    x.errors.splice(0, 99, ...x.errors.filter((e) => !/ERR_FAILED|ERR_INTERNET/.test(e))); // its still pictures are only there when they were seen before
   },
   async projets(x) {
-    const { page, now } = x; is('exemples', await page.locator('.card').count(), 10); await page.locator('.card .open').nth(1).click();
+    const { page, now } = x; is('exemples', await page.locator('.card').count(), 12); await page.locator('.card .open').nth(1).click();
     is('projet ouvert', await now(({ S }) => S.project.name), 'ce soir'); ok('adresse', page.url().endsWith('#ex-soir'));
     await dirty(x); await until('exemple devenu projet', () => now(({ S }) => !S.project.example)); await wait(1000); const id = await now(({ S }) => S.project.id);
-    await page.locator('.logo').click(); await until('projets', () => page.locator('.card').count()); is('le mien est le premier', await page.locator('.card').count(), 11); ok('nom', (await page.locator('.card').first().innerText()).startsWith('ce soir'));
+    await page.locator('.logo').click(); await until('projets', () => page.locator('.card').count()); is('le mien est le premier', await page.locator('.card').count(), 13); ok('nom', (await page.locator('.card').first().innerText()).startsWith('ce soir'));
     await page.goBack(); await until('retour au projet', () => now(({ S }, id) => S.project?.id === id, id)); await page.reload(); await until('rouvert', () => now(({ S }, id) => S.project?.id === id, id));
     is('gardé', await now(({ layerNow, scene }) => scene().layers.at(-1).type), 'all');
+    // where the name leads: from a project to the projects, from there to the home page
+    await page.locator('.logo').click(); await page.waitForSelector('.card'); const bug = new URL(await page.getByRole('link', { name: 'signaler un problème' }).getAttribute('href')); is('où signaler', bug.origin + bug.pathname, 'https://github.com/gothfeetenjoyer/VisualizeYourBruises/issues/new'); ok('le navigateur est dit', bug.searchParams.get('body').includes('Chrome'));
+    await page.locator('.logo').dispatchEvent('click'); await page.waitForSelector('#scene'); is('l’accueil', new URL(page.url()).pathname, '/'); is('il propose de reprendre', await until('reprendre', () => page.locator('#reprise a').getAttribute('href').catch(() => null)), 'atelier.html#' + id);
   },
   async reglages(x) {
     const { page, now, key } = x; await page.locator('.lrow').nth(1).click(); is('calque', await now(({ layerNow }) => layerNow().name), 'ce soir');
@@ -108,7 +114,7 @@ const T = {
   async remplacer(x) {
     const { page, now, key } = x, png = (c, w = 300, hh = 200) => page.evaluate(([c, w, hh]) => { const k = document.createElement('canvas'); k.width = w; k.height = hh; const g = k.getContext('2d'); g.fillStyle = c; g.fillRect(0, 0, w, hh); return k.toDataURL('image/png').split(',')[1]; }, [c, w, hh]), what = (i) => now(({ scene, media }, i) => { const l = scene().layers[i]; return l && { id: l.id, name: l.name, type: l.type, w: media.get(l.media)?.w, taille: l.p.taille, src: l.w.taille?.src, fx: l.fx.map((f) => f.type) }; }, i);
     const title = (s) => page.locator('#layers .nm', { hasText: s }).first(), sheet = async (s, t) => { await title(s).hover(); await page.locator('.lrow', { hasText: s }).first().getByRole('button', { name: /^Plus/ }).click(); await page.getByRole('menuitem', { name: t }).click(); };
-    await now(({ scene, edit }) => import('./js/ui/follow.js').then(({ plug }) => { const l = scene().layers[0]; edit(() => { l.p.taille = 1.3; }); plug(l, 'taille', 'bass'); })); const was = await until('l’image est là', async () => { const l = await what(0); return l.w && l; }); is('la main', [was.type, was.fx.length], ['image', 3]);
+    await now(({ scene, edit }) => import('./js/ui/follow.js').then(({ plug }) => { const l = scene().layers[0]; edit(() => { l.p.taille = 1.3; }); plug(l, 'taille', 'bass'); })); const was = await until('l’image est là', async () => { const l = await what(0); return l.w && l; }); is('les chaînes', [was.type, was.fx.length], ['image', 2]);
     // by its menu, then undone
     const [ch] = await Promise.all([page.waitForEvent('filechooser'), sheet(was.name, /^remplacer/)]); await ch.setFiles({ name: 'mur.png', mimeType: 'image/png', buffer: Buffer.from(await png('#a33'), 'base64') }); await until('remplacé', async () => (await what(0)).w === 300); is('tout le reste est là', { ...(await what(0)), w: 0, name: 0 }, { ...was, w: 0, name: 0 }); await key('Control+z'); is('annulé en une fois', await what(0), was);
     // a file dropped on it; its name stays when it was given by hand
@@ -116,7 +122,7 @@ const T = {
     // on another scene, and anywhere else
     const n = await now(({ S }) => S.project.scenes[2].layers.length); await drop(page, 'sol.png', 'image/png', await png('#333'), '#sound .scene:nth-child(3)'); await until('dans la troisième scène', () => now(({ S }, n) => S.project.scenes[2].layers.length === n + 1 && S.project.scenes[2].layers.at(-1).name === 'sol' && S.project.at === 0, n)); await drop(page, 'lune.png', 'image/png', await png('#fff'), '#stage'); await until('un calque de plus', () => now(({ layerNow }) => layerNow()?.name === 'lune'));
     // its effects copied on another layer
-    await sheet('à moi', 'copier ses effets'); await sheet('lune', /^coller les 3 effets/); is('les mêmes effets', (await what(1)).fx, was.fx); ok('à lui', await now(({ scene }) => { const [a, b] = scene().layers.map((l) => l.fx.map((f) => f.id)); return a.every((i) => !b.includes(i)); }));
+    await sheet('à moi', 'copier ses effets'); await sheet('lune', /^coller les 2 effets/); is('les mêmes effets', (await what(1)).fx, was.fx); ok('à lui', await now(({ scene }) => { const [a, b] = scene().layers.map((l) => l.fx.map((f) => f.id)); return a.every((i) => !b.includes(i)); }));
     // a whole layer kept, then put in another project
     await sheet('à moi', /^garder ce calque/); await page.locator('dialog input').fill('mon ciel'); await key('Enter'); await until('gardé', () => now(() => import('./js/mylooks.js').then((m) => m.layers.length === 1))); await wait(900); await page.goto(page.url().replace(/#.*/, '#ex-bisou')); await page.reload(); await until('l’autre projet', () => now(({ S }) => S.project?.name === 'bisou')); await key('c'); await page.getByRole('button', { name: 'mon ciel', exact: true }).click(); const got = await now(({ scene }) => scene().layers.length - 1); is('avec tout', { ...(await what(got)), id: 0 }, { ...was, id: 0, w: 320, name: 'mon ciel' });
   },
@@ -195,20 +201,40 @@ const T = {
   },
   // the page in English: everything it says goes through en.js; and the way back
   async anglais(x) {
-    const { page, now, key } = x, left = () => now(() => import('./js/lang.js').then((m) => [...m.missed])); await page.waitForSelector('.card'); is('la langue du navigateur', await page.evaluate(() => document.documentElement.lang), 'en'); ok('l’accueil', await page.getByText('Your pictures move to your sound, live.').isVisible()); is('les exemples', (await page.locator('.card').first().innerText()).split('\n').at(-1), 'example');
+    const { page, now, key } = x, left = () => now(() => import('./js/lang.js').then((m) => [...m.missed])); await page.waitForSelector('.card'); is('la langue du navigateur', await page.evaluate(() => document.documentElement.lang), 'en'); ok('les projets', await page.getByRole('heading', { name: 'your projects' }).isVisible()); is('les exemples', (await page.locator('.card').first().innerText()).split('\n').at(-1), 'Master IAM of Zwolle, late 15th century');
     await page.locator('.card .open').first().dispatchEvent('click'); await page.waitForFunction(() => document.body.dataset.view === 'atelier');
     // everything that says something: menus, windows, settings of every effect, of every layer
     for (const k of ['e', 'c', 'x', '?']) { await key(k); await wait(250); await key('Escape'); }
     await page.locator('.source').click(); await page.getByRole('menuitem', { name: /MIDI/ }).last().click(); await key('Escape'); await page.locator('.lrow').first().getByRole('button', { name: /^More/ }).click(); await key('Escape'); await page.locator('.project').click(); await key('Escape'); await page.locator('.scenes header .b').first().click(); await key('Escape'); await page.locator('.scene.add').click(); await key('Escape');
     const all = await now(async ({ S, edit, scene }) => { const { EFFECTS } = await import('./js/gfx/effects.js'), { MOTIFS } = await import('./js/gfx/motifs.js'), M = await import('./js/model.js'), { emit } = await import('./js/state.js'), wait = () => new Promise((r) => setTimeout(r, 15)); let n = 0; for (const id of Object.keys(EFFECTS)) { edit(() => { scene().layers = [M.layer('all', { fx: [M.effect(id)] })]; }); S.layer = scene().layers[0].id; S.fx = scene().layers[0].fx[0].id; emit('select'); await wait(); n++; } for (const l of [...Object.keys(MOTIFS).map((motif) => M.layer('motif', { motif })), ...['image', 'video', 'camera', 'word', 'draw'].map((t) => M.layer(t, {}))]) { edit(() => { scene().layers = [l]; }); S.layer = l.id; S.fx = null; emit('select'); await wait(); n++; } return n; }); ok('tout est passé ' + all, all > 55);
-    is('rien ne reste à traduire', await left(), []); await page.locator('.logo').click(); await page.getByRole('button', { name: 'Français' }).dispatchEvent('click'); await page.waitForFunction(() => document.documentElement.lang === 'fr' && document.body.dataset.view === 'home'); await until('en français', () => page.getByText('Tes images bougent avec ton son, en direct.').count());
-    await page.goto(page.url().replace(/#.*/, '') + 'en/#ex-soir'); await page.waitForFunction(() => document.body?.dataset.view === 'atelier'); is('l’adresse anglaise', await page.evaluate(() => [document.documentElement.lang, location.pathname, location.hash]), ['en', '/', '#ex-soir']); is('son exemple', await now(({ S }) => S.project.name), 'tonight');
+    is('rien ne reste à traduire', await left(), []); await page.locator('.logo').click(); await page.getByRole('button', { name: 'Français' }).dispatchEvent('click'); await page.waitForFunction(() => document.documentElement.lang === 'fr' && document.body.dataset.view === 'home'); await until('en français', () => page.getByRole('heading', { name: 'tes projets' }).count());
+    await page.goto(page.url().replace(/atelier.*/, 'en/#ex-soir')); await page.waitForFunction(() => document.body?.dataset.view === 'atelier'); is('l’adresse anglaise', await page.evaluate(() => [document.documentElement.lang, location.pathname, location.hash]), ['en', '/atelier.html', '#ex-soir']); is('son exemple', await now(({ S }) => S.project.name), 'tonight');
   },
-  // the first visit: what the page is, a try with sound, the place of the film; put away, it stays away. The first page has ten pictures moving: without a
-  // graphics card a click that waits for it to be still takes ten seconds, so its buttons are told directly
+  // the home page: its links lead somewhere, the picture moves, the three choices make a project that the workshop opens. Without a graphics card a click
+  // that waits for the page to be still takes ten seconds, so its buttons are told directly
   async accueil(x) {
-    const { page, now } = x; await page.waitForSelector('.hello'); ok('la vidéo est annoncée', await page.getByText('la vidéo arrive bientôt').isVisible()); const bug = new URL(await page.getByRole('link', { name: 'signaler un problème' }).getAttribute('href')); is('où signaler', bug.origin + bug.pathname, 'https://github.com/gothfeetenjoyer/VisualizeYourBruises/issues/new'); ok('le navigateur est dit', bug.searchParams.get('body').includes('Chrome'));
-    await page.getByRole('button', { name: 'essayer avec du son' }).dispatchEvent('click'); await until('un exemple joue', () => now(({ S, ear }) => S.project?.id === 'ex-blanche' && ear.src === 'demo' && ear.alive)); await page.getByRole('button', { name: 'choisir', exact: true }).click(); await until('le choix du son', () => page.getByRole('menuitemradio', { name: /^MIDI/ }).isVisible()); await page.keyboard.press('Escape'); await page.locator('.logo').click(); await page.getByRole('button', { name: 'Cacher la présentation' }).dispatchEvent('click'); await until('cachée', async () => !await page.locator('.hello').count()); await page.reload(); await page.waitForSelector('.card'); is('toujours cachée', await page.locator('.hello').count(), 0); await page.getByRole('button', { name: 'présentation' }).dispatchEvent('click'); await until('retrouvée', () => page.locator('.hello').count());
+    const { page, now } = x, tell = (what) => what.dispatchEvent('click'), root = page.url(); ok('l’atelier est en haut', await page.locator('#haut').getByRole('link', { name: 'ouvrir l’atelier' }).isVisible()); ok('la vidéo est annoncée', await page.getByText('la vidéo arrive bientôt').count());
+    const [links, lost] = await page.evaluate(() => { const l = [...document.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')); return [[...new Set(l.filter((u) => !/^(https:|#)/.test(u)).map((u) => u.replace(/#.*/, '')))], l.filter((u) => u.startsWith('#') && !document.querySelector(u))]; }); is('chaque partie existe', lost, []); for (const u of links) ok('lien ' + u, (await page.request.get(new URL(u, root).href)).ok());
+    await until('l’image bouge', () => page.evaluate(() => document.body.classList.contains('vif')), 25000); await tell(page.locator('#scenes button').nth(1)); is('une autre scène', await now(({ S }) => S.project.at), 1);
+    await tell(page.getByRole('button', { name: 'écouter la démo' })); await until('la démo s’entend', () => now(({ ear }) => ear.src === 'demo' && ear.alive)); await tell(page.getByRole('button', { name: 'couper le son' })); await until('coupée', () => now(({ ear }) => ear.src !== 'demo'));
+    // three choices
+    const pick = (box, name) => tell(page.locator(box).getByRole('button', { name, exact: true })); await pick('#choix-image', 'regard'); await pick('#choix-effet', 'sang'); await pick('#choix-son', 'acide'); is('choisis', await page.locator('.choix [aria-pressed=true]').allInnerTexts(), ['regard', 'sang', 'acide']); await tell(page.locator('#suite')); await page.waitForFunction(() => document.body.dataset.view === 'atelier');
+    const got = await now(({ S, scene }) => [S.project.name, scene().layers.map((l) => [l.media, l.fx.length > 0, [...new Set([l, ...l.fx].flatMap((o) => Object.values(o.w).map((w) => w.src)))]])]); is('le projet est là, avec tout', got, ['mon essai', [['ex:musee/regard', true, ['acid']]]]);
+    // the addresses given before the workshop had its own
+    await page.goto(root + '#ex-soir'); await page.waitForFunction(() => document.body.dataset.view === 'atelier'); is('une vieille adresse', new URL(page.url()).pathname + new URL(page.url()).hash, '/atelier.html#ex-soir');
+  },
+  // one language or the other, by the links of the page, and the workshop follows
+  async langues(x) {
+    const { page } = x, says = () => page.evaluate(() => [location.pathname, document.documentElement.lang, document.querySelector('h1').innerText.slice(0, 4)]); await page.waitForURL('**/en/'); is('le navigateur est anglais', await says(), ['/en/', 'en', 'Your']);
+    await page.locator('#haut .langue').dispatchEvent('click'); await until('en français', async () => (await says().catch(() => []))[1] === 'fr'); is('demandé', await says(), ['/', 'fr', 'Tes ']); await page.reload(); await wait(300); is('et gardé', await says(), ['/', 'fr', 'Tes ']);
+    await page.goto(page.url() + 'atelier.html'); await page.waitForSelector('.card'); is('l’atelier aussi', await page.locator('h1').innerText(), 'tes projets'); await page.goto(page.url().replace('atelier.html', 'en/')); await page.locator('a.b.rouge').first().dispatchEvent('click'); await page.waitForSelector('.card'); is('par la page anglaise', await page.locator('h1').innerText(), 'your projects');
+  },
+  // a browser that cannot draw, on a phone: the page is still there, whole, with its still pictures, and nothing sticks out
+  async fixe(x) {
+    const { page } = x, root = page.url(); for (const path of ['', 'en/']) {
+      await page.goto(root + path); await page.waitForLoadState('networkidle'); is('rien ne dépasse ' + path, await page.evaluate(() => [document.documentElement.scrollWidth, [...document.querySelectorAll('body *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.right > innerWidth + 1 && !e.closest('svg, .signature, .choix, .scenes, .lu, .image, nav'); }).map((e) => e.className || e.tagName)]), [390, []]);
+      ok('la grande image', await page.locator('#scene img').evaluate((i) => i.complete && i.naturalWidth > 900)); is('rien ne tourne', await page.evaluate(() => document.body.classList.contains('vif')), false); is('douze exemples', await page.locator('.grille a').count(), 12);
+    }
   },
   // the film once its address is in js/video.js: nothing is asked from its site before it is touched; and what a shared link shows
   async film(x) {
@@ -218,11 +244,12 @@ const T = {
     // the preview of the link, in both languages
     for (const path of ['', 'en/']) { const r = await page.request.get(page.url().replace(/#.*/, '') + path), html = await r.text(), meta = (p) => new RegExp(`(?:property|name)="${p}" content="([^"]+)"`).exec(html)?.[1]; is('adresse ' + path, meta('og:url'), 'https://gothfeetenjoyer.github.io/VisualizeYourBruises/' + path); const pic = meta('og:image').replace('https://gothfeetenjoyer.github.io/VisualizeYourBruises/', ''), size = await page.evaluate(async (src) => { const i = new Image(); i.src = src; await i.decode(); return [String(i.naturalWidth), String(i.naturalHeight)]; }, pic); is('image de l’aperçu', size, [meta('og:image:width'), meta('og:image:height')]); ok('décrit', meta('og:description').length > 40 && meta('twitter:card') === 'summary_large_image'); }
   },
-  // an input that comes 90 ms late is noticed, and taken again; the ear goes on hearing it
+  // an input that comes 90 ms late is noticed, and taken again; the ear goes on hearing it. The picture is frozen: without a graphics card, drawing it
+  // makes the sound late too
   async retard(x) {
     const { page, now } = x; await page.evaluate(() => { const P = AudioContext.prototype, make = P.createMediaStreamSource; window.taken = 0; P.createMediaStreamSource = function (st) { const s = make.call(this, st); if (window.taken++) return s; const d = this.createDelay(); d.delayTime.value = .09; s.connect(d); return d; }; });
-    await now(({ ear }) => ear.open('usb')); const first = await until('le retard mesuré', () => now(({ ear }) => ear.late), 9000); ok(`en retard (${first})`, first > .085 && first < .14); is('reprise', await page.evaluate(() => window.taken), 2);
-    const then = await until('mesuré encore', () => now(({ ear }, was) => ear.late !== was && ear.late, first), 9000); ok(`plus de retard (${then})`, then < .045); await until('le tempo', () => now(({ ear }) => ear.sure > .5 && Math.abs(ear.tempo - 165) < 2), 15000);
+    await page.keyboard.press('Space'); await now(({ ear }) => ear.open('usb')); const first = await until('le retard mesuré', () => now(({ ear }) => ear.late), 18000); ok(`en retard (${first})`, first > .085 && first < .14); is('reprise', await page.evaluate(() => window.taken), 2);
+    const then = await until('mesuré encore', () => now(({ ear }, was) => ear.late !== was && ear.late, first), 18000); /* a measure that could not be told is made again ten seconds later */ ok(`plus de retard (${then})`, then < .045); await until('le tempo', () => now(({ ear }) => ear.sure > .5 && Math.abs(ear.tempo - 165) < 2), 15000);
     await page.locator('.source').click(); ok('dit dans le menu', /^retard de l’écoute : \d+ ms$/.test(await page.locator('.note.late').innerText()));
   },
   async exporter(x) {
@@ -241,9 +268,9 @@ const T = {
     is('rien ne dépasse', await page.evaluate(() => document.documentElement.scrollWidth), 390); await page.locator('#tabs button').nth(1).tap(); await until('effets', () => page.locator('dialog .cell').count()); await page.locator('dialog .cell').nth(4).tap(); ok('posé', await now(({ layerNow }) => layerNow().fx.length > 0));
   },
 };
-const SET = { projets: {}, reglages: { hash: '#ex-soir' }, effets: { hash: '#ex-soir' }, reagit: { hash: '#ex-soir' }, glisser: { hash: '#ex-soir' }, remplacer: { hash: '#ex-radio' }, images: {}, medias: { permissions: ['camera'], args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] }, scenes: { hash: '#ex-radio' }, exporter: { hash: '#ex-bisou' }, fenetre: { hash: '#ex-soir' }, telephone: { hash: '#ex-soir', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 },
+const SET = { projets: {}, reglages: { hash: '#ex-soir' }, effets: { hash: '#ex-soir' }, reagit: { hash: '#ex-soir' }, glisser: { hash: '#ex-soir' }, remplacer: { hash: '#ex-chaines' }, images: {}, medias: { permissions: ['camera'], args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] }, scenes: { hash: '#ex-radio' }, exporter: { hash: '#ex-bisou' }, fenetre: { hash: '#ex-soir' }, telephone: { hash: '#ex-soir', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 },
   usb: { hash: '#ex-soir', permissions: ['microphone'], args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', `--use-file-for-fake-audio-capture=${join(dir, 'fm1.wav')}`] } };
-SET.retard = SET.usb; SET.midi = { ...SET.usb, plugs: ['TAWA FM-1'] }; SET.controleur = { hash: '#ex-soir', plugs: ['nanoKONTROL2'] }; SET.anglais = { locale: 'en-GB', plugs: [] }; SET.accueil = SET.film = {};
+SET.retard = SET.usb; SET.midi = { ...SET.usb, plugs: ['TAWA FM-1'] }; SET.controleur = { hash: '#ex-soir', plugs: ['nanoKONTROL2'] }; SET.anglais = { locale: 'en-GB', plugs: [] }; SET.accueil = SET.film = { at: '' }; SET.langues = { at: '', locale: 'en-GB' }; SET.fixe = { at: '', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, still: true };
 
 const site = await serve(), names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(T), left = [...names]; let bad = 0;
 await Promise.all(Array.from({ length: 4 }, async () => {

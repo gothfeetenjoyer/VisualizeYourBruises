@@ -4,19 +4,22 @@
 
 Tes images bougent avec ton son, en direct. Un atelier libre et gratuit, dans le navigateur. Rien à installer, pas de compte : tes images restent sur ton ordinateur.
 
-**Ouvrir l'atelier : https://gothfeetenjoyer.github.io/VisualizeYourBruises/**
+**Le site : https://gothfeetenjoyer.github.io/VisualizeYourBruises/**
 
-La page est en français et en anglais (en haut à droite). Pour partager directement la version anglaise : https://gothfeetenjoyer.github.io/VisualizeYourBruises/en/
+L'accueil montre ce que l'outil fait et le laisse essayer. L'atelier a sa propre adresse, à garder en favori : https://gothfeetenjoyer.github.io/VisualizeYourBruises/atelier.html
 
-![L'atelier : une image en points au milieu, ses calques et ses effets à gauche, ses réglages à droite, le son et les scènes en bas](docs/atelier.webp)
+Tout est en français et en anglais (en haut à droite). Pour partager la version anglaise : https://gothfeetenjoyer.github.io/VisualizeYourBruises/en/
+
+![L'atelier : un regard peint au milieu, ses calques et ses effets à gauche, ses réglages à droite, le son et les scènes en bas](docs/atelier.webp)
 
 ## Ce qu'on y fait
 
 - **Poser une image** : glisse un fichier sur la page (photo, dessin, GIF, vidéo), colle-la, ou filme avec la caméra. On peut enlever le fond, gommer, recadrer, dessiner, écrire des mots.
 - **Changer d'image sans rien refaire** : « remplacer », dans les trois points d'un calque, ou un fichier posé sur ce calque. Ses effets, ses réglages et sa place restent.
 - **Choisir un look** : 37 presets d'effets tout prêts, rangés par ambiance. Ils sont montrés sur ton image avant que tu choisisses.
-- **Aller plus loin** : 42 effets à empiler, 12 motifs sans image, 11 fusions, et presque tous les réglages se branchent sur le son (kick, basse, acide, charley, clap, voix, drop, ou une bande que tu dessines).
+- **Aller plus loin** : 42 effets à empiler, 13 motifs sans image, 11 fusions, et presque tous les réglages se branchent sur le son (kick, basse, acide, charley, clap, voix, drop, ou une bande que tu dessines).
 - **Choisir à quoi chaque effet réagit** : à côté de son nom, l'effet dit quel son il suit. Touche ce nom pour en prendre un autre.
+- **Partir d'un exemple** : douze projets à ouvrir et à démonter, faits avec des gravures, des tableaux et des photos du domaine public, des mots et des motifs.
 - **Ranger à la souris** : les calques, les effets et les scènes se glissent pour changer d'ordre. Un effet se glisse aussi sur un autre calque (avec Ctrl : une copie), et un son se glisse sur le réglage ou l'effet qui doit le suivre.
 - **Garder tes looks** : une chaîne d'effets réglée à ton goût devient un preset à toi. Un calque entier se garde aussi, avec ses effets, pour tes autres projets.
 - **Changer de scène** : à la main avec les touches 1 à 9, toutes seules (de 4 à 64 mesures), ou au drop. Quatre passages : fondu, grain, fumée, fondre.
@@ -162,7 +165,7 @@ La liste complète est dans la page, bouton « raccourcis ».
 
 ## Un problème, une idée
 
-Dis-le ici : https://github.com/gothfeetenjoyer/VisualizeYourBruises/issues. Le lien « signaler un problème », sur l'accueil et dans le menu du projet, y mène aussi.
+Dis-le ici : https://github.com/gothfeetenjoyer/VisualizeYourBruises/issues. Le lien « signaler un problème », en bas de l'accueil et dans l'atelier, y mène aussi.
 
 ## Les flashs
 
@@ -170,11 +173,12 @@ L'option « flashs doux » est allumée au départ : elle limite les éclairs à
 
 ## Pour le code
 
-Du JavaScript sans outil de construction : la page s'ouvre telle quelle.
+Du JavaScript sans outil de construction : la page s'ouvre telle quelle. `index.html` est l'accueil, `atelier.html` l'atelier.
 
 ```
 node tests/serve.mjs 8080          # puis http://localhost:8080/
-node --test 'tests/*.test.mjs'     # l'écoute du son, le MIDI, l'anglais, les presets, les fichiers de projet
+node tools/accueil.mjs             # après un changement d'index.html : ses chiffres, ses exemples, et en/index.html
+node --test 'tests/*.test.mjs'     # l'écoute du son, le MIDI, l'anglais, l'accueil, les presets, les fichiers de projet
 node tests/shaders.mjs             # chaque effet est dessiné et change l'image (Playwright)
 node tests/site.mjs                # le parcours complet dans un vrai navigateur (Playwright)
 ```
@@ -183,4 +187,15 @@ La vidéo de l'accueil : son adresse se met dans `js/video.js`, rien d'autre à 
 
 ## Licences
 
-Le code et les images d'exemple sont sous licence MIT (`LICENSE`) : tu peux tout reprendre et modifier. Les polices sont sous leur propre licence libre, dans `fonts/licences`.
+Le code et les exemples sont sous licence MIT (`LICENSE`) : tu peux tout reprendre et modifier. Les polices sont sous leur propre licence libre, dans `fonts/licences`.
+
+Les images anciennes (`img/musee`) sont dans le domaine public. Elles viennent de la collection ouverte du Metropolitan Museum of Art, à New York, et sont recadrées, détourées et recolorées ici :
+
+- [Memento mori](https://www.metmuseum.org/art/collection/search/367226), gravure du Maître IAM de Zwolle, fin du XVe siècle
+- [La danse des morts](https://www.metmuseum.org/art/collection/search/334871), dessin d'un anonyme allemand, XVIe siècle
+- [Vue de Tolède](https://www.metmuseum.org/art/collection/search/436575), Le Greco, vers 1599
+- [La Madeleine pénitente](https://www.metmuseum.org/art/collection/search/436839), Georges de La Tour, vers 1640
+- [Les yeux d'un amour](https://www.metmuseum.org/art/collection/search/16606), miniature d'un anonyme américain, vers 1840
+- [Les chaînes du Great Eastern](https://www.metmuseum.org/art/collection/search/283083), photo de Robert Howlett, 1857
+- [Parade de cirque](https://www.metmuseum.org/art/collection/search/437654), Georges Seurat, 1888
+- [Grenouilles aux rayons X](https://pdimagearchive.org/images/3128e3e9-b018-4a63-a7d7-7a6656a41bb7), Josef Maria Eder et Eduard Valenta, 1896

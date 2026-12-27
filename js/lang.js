@@ -1,9 +1,9 @@
-// The language of the page. The code speaks French; in English what is shown goes through the words of en.js, read only then. The address says which
-// (?lang=en), else what was chosen here before, else the browser.
+// The language of the page. The code speaks French; in English what is shown goes through the words of en.js, read only then. The home page is written
+// in one language and says it (data-lang); in the workshop the address says it (?lang=en), else what was chosen here before, else the browser.
 const KEEP = 'vyb-langue', page = typeof document === 'object';
 export const LANGS = { fr: 'français', en: 'English' };
 const known = (l) => (Object.hasOwn(LANGS, l ?? '') ? l : null), kept = () => { try { return localStorage.getItem(KEEP); } catch { return null; } };
-const asked = page ? known(new URLSearchParams(location.search).get('lang')) : null;
+const asked = page ? known(document.documentElement.dataset?.lang) || known(new URLSearchParams(location.search).get('lang')) : null;
 export const lang = !page ? 'fr' : asked || known(kept()) || (/^fr/i.test(navigator.language || 'fr') ? 'fr' : 'en');
 if (page) document.documentElement.lang = lang; if (asked) keepLang(asked);
 export function keepLang(l) { try { localStorage.setItem(KEEP, l); } catch { /* asked again the next time */ } }

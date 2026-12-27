@@ -11,6 +11,7 @@ import { pickFiles, takeFiles } from './files.js';
 import { mini } from './panel.js';
 import { setTool } from './stage.js';
 import { canvasOf } from '../media.js';
+import { MUSEUM } from '../musee.js';
 import * as looks from '../mylooks.js';
 import { all as allOf } from '../store.js';
 
@@ -21,14 +22,16 @@ const cell = (name, pic, onclick, more = {}) => h('button.cell', { type: 'button
 /* ---------- a layer ---------- */
 export async function addLayer() {
   const close = () => d.close(), big = (i, name, help, act) => h('button.big', { type: 'button', onclick: act }, icon(i, 22), h('span', null, h('b', null, name), h('small', null, help))), files = (accept) => async () => { const f = await pickFiles(accept, true); if (f.length) { close(); takeFiles(f); } };
-  const own = h('.cells.six'), old = h('.cells.six'), motifs = h('.cells.five'), A = aspect(), W = 300, H = 170;
+  const own = h('.cells.six'), old = h('.cells.six'), museum = h('.cells.six'), motifs = h('.cells.six'), A = aspect(), W = 300, H = 170, part = (name, help) => h('.titled', null, h('h2', null, name), help && h('p', null, help));
   const body = [h('.bigs', null, big('image', 'image', 'PNG, JPG, SVG, GIF', files('image/*')), big('film', 'vidéo', 'MP4, WebM', files('video/*')), big('camera', 'caméra', 'en direct', async () => { close(); try { await media.load('camera'); putLayer(layer('camera', { media: 'camera' })); } catch { toast('Pas de caméra, ou le navigateur la refuse à cette page.'); } }), big('word', 'mot', 'avec tes polices', () => { close(); putLayer(layer('word', { name: 'nuit' })); setTimeout(() => document.querySelector('#panel textarea')?.select(), 60); }), big('pen', 'dessin', 'au doigt, à la souris', () => { close(); putLayer(layer('draw', { media: media.made(canvasOf(1920, 1920 / A), 'dessin') })); setTool('draw'); }), big('all', 'tout', 'des effets sur tout le reste', () => { close(); putLayer(layer('all', { name: tr('tout') })); addEffect(); })),
-    looks.layers.length > 0 && [h('.titled', null, h('h2', null, 'tes calques gardés'), h('p', null, 'avec leurs effets et leur place')), own], h('.titled', null, h('h2', null, 'tes images'), h('p', null, 'pose-les n’importe où sur la page, le fond s’enlève en un geste')), old, h('.titled', null, h('h2', null, 'motifs qui réagissent au son')), motifs];
+    looks.layers.length > 0 && [part('tes calques gardés', 'avec leurs effets et leur place'), own], part('tes images', 'pose-les n’importe où sur la page, le fond s’enlève en un geste'), old, part('motifs qui réagissent au son'), motifs, part('gravures, tableaux, photos', 'd’un musée, dans le domaine public'), museum];
   const d = dialog('ajouter un calque', body, { onclose: () => thumbs.clear() });
   for (const k of looks.layers) { const c = cell(asIs(k.name), thumbs.of('g:' + k.id, W, H, layerPicture(k.layer), { rate: 10, boost: 1.7 }), () => { close(); putLayer(copyOf(k.layer)); }); own.append(h('.own', null, c, iconButton('x', `Supprimer ${k.name}`, () => ask('supprimer ce calque gardé', `« ${k.name} » ne sera plus proposé. Les projets qui l’utilisent ne changent pas.`, 'supprimer', () => { looks.remove(k.id); c.parentNode.remove(); }, { danger: true })))); }
   for (const m of MOTIF_LIST) { const l = layer('motif', { motif: m.id }); motifs.append(cell(m.name, thumbs.of('m:' + m.id, W, H, (v) => engine.layer(v, l, W / H), { rate: 15, boost: 1.5 }), () => { close(); putLayer(layer('motif', { motif: m.id })); })); }
   const mine = (await allOf('media').catch(() => [])).filter((m) => m.name !== 'masque').sort((a, b) => b.made - a.made).slice(0, 30).map((m) => [m.id, m.name, m.blob.type.startsWith('video')]);
-  for (const [id, name, film] of [...mine, ['ex:main', tr('main')]].slice(0, 36)) old.append(cell(asIs(name), mini(id, 260, 156), () => { close(); putLayer(layer(film ? 'video' : 'image', { name, media: id })); }));
+  const put = (id, name, film) => cell(asIs(name), mini(id, 330, 187, true), () => { close(); putLayer(layer(film ? 'video' : 'image', { name, media: id })); });
+  old.append(...mine.map((m) => put(...m))); if (!mine.length) old.append(h('p.empty', null, 'Rien encore : les images que tu poses restent ici pour tes autres projets.'));
+  museum.append(...MUSEUM.map((m) => put('ex:' + m.id, tr(m.name))));
 }
 
 /* ---------- an effect, or a look ---------- */

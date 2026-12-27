@@ -15,7 +15,9 @@ let W = 1, H = 1;
 // ---- its place
 export function place() {
   if (!S.project) return; const A = aspect(); document.documentElement.style.setProperty('--shape', A.toFixed(3)); const bare = document.body.classList.contains('bare') || document.body.dataset.live !== undefined, st = getComputedStyle(stage), pw = stage.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight), ph = stage.clientHeight - (bare ? 0 : under.offsetHeight) - parseFloat(st.paddingTop) - parseFloat(st.paddingBottom);
-  W = Math.max(40, Math.min(pw, ph * A)); H = W / A; Object.assign(frame.style, { width: W + 'px', height: H + 'px' }); emit('size', { w: W, h: H }); box();
+  W = Math.max(40, Math.min(pw, ph * A)); H = W / A; Object.assign(frame.style, { width: W + 'px', height: H + 'px' }); under.style.width = Math.min(pw, Math.max(W, 460)) + 'px';
+  over.style.clipPath = bare ? '' : `inset(-999px -999px -${Math.max(8, under.offsetTop - frame.offsetTop - H)}px)`; // what sticks out of the picture does not cross the words under it
+  emit('size', { w: W, h: H }); box();
 }
 new ResizeObserver(place).observe(stage);
 
@@ -25,7 +27,9 @@ over.append(grid, gv, gh, rect, ring); gv.hidden = gh.hidden = ring.hidden = tru
 const px = (b) => ({ x: (b.x / aspect() + .5) * W, y: (.5 - b.y) * H, w: b.w * H, h: b.h * H, r: b.r });
 export function box() {
   const l = layerNow(), full = !l || ['motif', 'all', 'camera'].includes(l.type) && l.p.taille === 1 && !l.p.x && !l.p.y; rect.hidden = !l || full || S.tool !== 'move' && S.tool !== 'crop' || !l.on; over.dataset.tool = S.tool; if (rect.hidden) return;
-  const b = px(engine.boxOf(S.tool === 'crop' ? { ...l, ...S.cropBox } : l, aspect())); Object.assign(rect.style, { left: b.x + 'px', top: b.y + 'px', width: b.w + 'px', height: b.h + 'px', transform: `translate(-50%, -50%) rotate(${b.r}deg)` }); rect.classList.toggle('locked', !!l.lock); name.textContent = l.name; rect.classList.toggle('crop', S.tool === 'crop');
+  const b = px(engine.boxOf(S.tool === 'crop' ? { ...l, ...S.cropBox } : l, aspect())); Object.assign(rect.style, { left: b.x + 'px', top: b.y + 'px', width: b.w + 'px', height: b.h + 'px', transform: `translate(-50%, -50%) rotate(${b.r}deg)` }); rect.classList.toggle('locked', !!l.lock); name.textContent = l.name;
+  // on a layer larger than the picture its name and what turns it stay on the picture
+  const flat = Math.abs(b.r) < 20, top = b.y - b.h / 2, low = b.y + b.h / 2 - H; rect.classList.toggle('high', flat && top < 22); name.style.translate = flat && top < 22 ? `${Math.max(0, b.w / 2 - b.x)}px ${Math.max(0, -top)}px` : ''; turn.style.bottom = flat && low > -14 ? `${low + 14}px` : ''; rect.classList.toggle('crop', S.tool === 'crop');
 }
 // is this place of the picture (in pixels of the frame) on the layer?
 function inside(l, x, y) { const b = px(engine.boxOf(l, aspect())), a = -b.r * rad, dx = x - b.x, dy = y - b.y; return Math.abs(dx * Math.cos(a) - dy * Math.sin(a)) <= b.w / 2 && Math.abs(dx * Math.sin(a) + dy * Math.cos(a)) <= b.h / 2; }

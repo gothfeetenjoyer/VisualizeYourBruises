@@ -4,14 +4,16 @@
 
 Your pictures move to your sound, live. A free and open source workshop, in the browser. Nothing to install, no account: your pictures stay on your computer.
 
-**Open the workshop: https://gothfeetenjoyer.github.io/VisualizeYourBruises/en/**
+**The site: https://gothfeetenjoyer.github.io/VisualizeYourBruises/en/**
 
-![The workshop: a picture made of dots in the middle, its layers and effects on the left, its settings on the right, the sound and the scenes below](docs/atelier.webp)
+The home page shows what it does and lets you try it. The workshop has its own address: https://gothfeetenjoyer.github.io/VisualizeYourBruises/atelier.html?lang=en
+
+![The workshop: two painted eyes in the middle, its layers and effects on the left, its settings on the right, the sound and the scenes below](docs/atelier.webp)
 
 ## What it does
 
 - **Any picture**: drop a photo, a drawing, a GIF or a video on the page, paste it, or film with the camera. Remove the background, erase, crop, draw, write words.
-- **A look in one click**: 37 presets, shown on your own picture before you choose. Then 42 effects to stack, 12 motifs without any picture, 11 blends.
+- **A look in one click**: 37 presets, shown on your own picture before you choose. Then 42 effects to stack, 13 motifs without any picture, 11 blends.
 - **Everything follows the sound**: kick, bass, acid, hats, clap, voices, drop, or a band you draw. Each effect says which sound it follows; touch that name to pick another.
 - **Scenes**: by hand with the keys 1 to 9, by themselves every few bars, or on the drop.
 - **On stage and out**: full screen, a separate window for a projector, a film with the sound, a picture in 4K, a project in a file.
@@ -44,4 +46,4 @@ Say it here, in French or in English: https://github.com/gothfeetenjoyer/Visuali
 
 Plain JavaScript, no build step: `node tests/serve.mjs 8080`, then http://localhost:8080/. `CLAUDE.md` says how it is laid out and how to run the tests.
 
-Code and example pictures under the MIT licence (`LICENSE`). The fonts have their own free licences, in `fonts/licences`.
+Code and examples under the MIT licence (`LICENSE`). The fonts have their own free licences, in `fonts/licences`. The old engravings, paintings and photographs (`img/musee`) are in the public domain, from the open collection of the Metropolitan Museum of Art in New York; the [French README](README.md#licences) lists them one by one.

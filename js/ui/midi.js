@@ -57,7 +57,7 @@ let said = null; const heard = () => (last ? `reçu : ${name(last.type, last.ch,
 function line(title, type, now, usual, put, forget) {
   const el = h('.learn'); return view(el, () => {
     const l = now(), wait = learning(el); el.classList.toggle('on', wait);
-    el.replaceChildren(h('span', null, title), h('span.n', null, wait ? (type === 'any' ? 'touche un bouton…' : 'joue une note…') : l.length ? asIs(l.map((x) => tr(x)).join(' ; ')) : usual), button(wait ? 'annuler' : 'apprendre', () => (wait ? learn() : learn(type, el, put)), { cls: 'line' }), iconButton('x', `Oublier, ${title}`, forget, { cls: l.length && !wait ? '' : 'none', tabIndex: l.length && !wait ? 0 : -1 }));
+    el.replaceChildren(h('span', null, title), h('span.n', null, wait ? (type === 'any' ? 'touche un bouton…' : 'joue une note…') : l.length ? asIs(l.map((x) => tr(x)).join(' ; ')) : usual), iconButton('x', `Oublier, ${title}`, forget, { cls: l.length && !wait ? '' : 'none', tabIndex: l.length && !wait ? 0 : -1 }), button(wait ? 'annuler' : 'apprendre', () => (wait ? learn() : learn(type, el, put)), { cls: 'line' }));
   });
 }
 const keysOf = (o, v) => Object.keys(o).filter((k) => o[k] === v);
@@ -71,7 +71,7 @@ export function openMidi() {
     const alone = ear.src === 'midi', open = ear.played.open, names = ear.played.names;
     now.replaceChildren(...[!alone && toggle('utiliser un contrôleur avec ce son', open, (v) => useController(v).then(redraw)), !alone && h('p.note', null, 'Éteint, la page laisse le MIDI libre pour les autres. Choisir un autre son l’éteint aussi.'), open && h('p', null, names.length ? asIs(names.join(', ')) : 'aucun appareil MIDI branché')].filter(Boolean));
   });
-  const direct = () => ear.src === 'midi' && ear.played.follows, sounds = h('.col'), acts = h('.col', null, h('h2', null, 'les commandes'), h('p.note', null, 'Pour chacune : apprendre, puis touche le bouton ou la touche qui doit la faire.'), ACTS.map(actLine));
-  view(sounds, () => { const s = `${ear.src === 'midi'}${direct()}`; if (sounds.dataset.s === s) return; sounds.dataset.s = s; sounds.replaceChildren(h('h2', null, 'les sons'), ...(ear.src !== 'midi' ? [h('p.note', null, 'Avec la source MIDI, dis ici quelle note est le kick, la basse, l’acide…')] : direct() ? [h('p.note', null, 'Le FM-1 est suivi directement : rien à régler.')] : [h('p.note', null, 'La page devine. Si elle se trompe : apprendre, puis joue la note.'), ...PARTS.map(soundLine)])); });
-  dialog('MIDI', h('.midi', null, h('.col', null, now, said, sounds), acts), { cls: 'mid', onclose: () => learn() });
+  const direct = () => ear.src === 'midi' && ear.played.follows, sounds = h('.col'), acts = h('.col', null, h('h2', null, 'les commandes'), h('p.note', null, 'Pour chacune : apprendre, puis touche le bouton ou la touche qui doit la faire.'), h('.lines', null, ACTS.map(actLine)));
+  view(sounds, () => { const s = `${ear.src === 'midi'}${direct()}`; if (sounds.dataset.s === s) return; sounds.dataset.s = s; sounds.replaceChildren(h('h2', null, 'les sons'), ...(ear.src !== 'midi' ? [h('p.note', null, 'Avec la source MIDI, dis ici quelle note est le kick, la basse, l’acide…')] : direct() ? [h('p.note', null, 'Le FM-1 est suivi directement : rien à régler.')] : [h('p.note', null, 'La page devine. Si elle se trompe : apprendre, puis joue la note.'), h('.lines', null, PARTS.map(soundLine))])); });
+  dialog('MIDI', h('.two-cols', null, h('.col', null, h('h2', null, 'l’appareil'), now, said, sounds), acts), { cls: 'mid', onclose: () => learn() });
 }

@@ -1,10 +1,21 @@
 <!doctype html>
-<html lang="fr">
+<!-- The home page, in French. en/index.html is made from it: after a change here, node tools/accueil.mjs (it also writes what is between the marks). -->
+<html lang="fr" data-lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<title>Visualize Your Bruises</title>
-<meta name="description" content="Tes images bougent avec ton son, en direct. Un atelier libre et gratuit, dans le navigateur, sans compte.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>
+// An address with a project in it is for the workshop, which was here before. Who reads English goes to en/, unless French was chosen.
+(() => {
+  const q = new URLSearchParams(location.search), h = location.hash.slice(1); let l = q.get('lang');
+  if ((h && !/^(comment|mesures|exemples|set|questions)$/.test(h)) || (!h && !document.referrer && matchMedia('(display-mode: standalone)').matches)) return location.replace('atelier.html' + location.search + location.hash);
+  try { if (l === 'fr' || l === 'en') localStorage.setItem('vyb-langue', l); else l = localStorage.getItem('vyb-langue'); } catch {}
+  if (l !== 'fr' && l !== 'en') l = /^fr/i.test(navigator.language || 'fr') || /bot|crawl|spider|preview/i.test(navigator.userAgent) ? 'fr' : 'en';
+  if (l === 'en') location.replace('en/' + location.hash); else if (q.has('lang')) history.replaceState(null, '', location.pathname + location.hash);
+})();
+</script>
+<title>Visualize Your Bruises : tes images bougent avec ton son</title>
+<meta name="description" content="Un atelier libre et gratuit, dans le navigateur, pour faire bouger tes images avec le son, en direct. Kick, basse, acide, charley et clap sont reconnus un par un. Pas de compte, rien à installer.">
 <link rel="canonical" href="https://gothfeetenjoyer.github.io/VisualizeYourBruises/">
 <link rel="alternate" hreflang="fr" href="https://gothfeetenjoyer.github.io/VisualizeYourBruises/">
 <link rel="alternate" hreflang="en" href="https://gothfeetenjoyer.github.io/VisualizeYourBruises/en/">
@@ -19,31 +30,286 @@
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Le nom du site en lettres usées sur une image rouge et noire">
+<meta property="og:image:alt" content="Un squelette de gravure, en points blancs, et le nom du site en lettres usées">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0c0a0b">
 <link rel="icon" href="img/icone.svg" type="image/svg+xml">
 <link rel="manifest" href="vyb.webmanifest">
+<link rel="preload" href="fonts/federo-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/familjen-grotesk-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/fonts.css">
-<link rel="stylesheet" href="css/app.css">
-<script type="module" src="js/app.js"></script>
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/accueil.css">
+<script type="module" src="js/accueil.js"></script>
 </head>
-<body data-view="wait" data-tab="calques">
-<canvas id="back" width="24" height="15" aria-hidden="true"></canvas>
-<header id="top"></header>
-<main id="home"></main>
-<div id="atelier">
-  <aside id="layers" aria-label="Calques"></aside>
-  <section id="stage" aria-label="Image">
-    <div id="frame"><canvas id="screen" width="1280" height="720"></canvas><div id="over"></div></div>
-    <div id="under"></div>
-  </section>
-  <aside id="panel" aria-label="Réglages"></aside>
-  <section id="sound" aria-label="Son et scènes"></section>
-</div>
-<nav id="tabs" aria-label="Atelier"></nav>
-<div id="live"></div>
-<noscript><p class="sorry">Cette page a besoin de JavaScript pour dessiner.<br><span lang="en">This page needs JavaScript to draw.</span></p></noscript>
+<body>
+<a class="saut" href="#contenu">aller au contenu</a>
+<svg width="0" height="0" style="position: absolute" aria-hidden="true"><filter id="usure" x="-2%" y="-5%" width="104%" height="110%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="3" result="grain"/><feTurbulence type="fractalNoise" baseFrequency=".011 .02" numOctaves="3" seed="8" result="nuage"/><feComposite in="grain" in2="nuage" operator="arithmetic" k2="1" k3="1.2" k4="-.385" result="k"/><feColorMatrix in="k" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 4.2 -1.3" result="usure"/><feComposite in="SourceGraphic" in2="usure" operator="in"/></filter></svg>
+
+<header id="haut">
+  <div class="large">
+    <a class="marque" href="./" aria-label="Visualize Your Bruises"><span>Visualize Your Bruises</span></a>
+    <nav aria-label="Sur cette page">
+      <a href="#comment">comment ça marche</a>
+      <a href="#mesures">les mesures</a>
+      <a href="#exemples">exemples</a>
+      <a href="#questions">questions</a>
+    </nav>
+    <div class="outils">
+      <a class="langue" href="en/" hreflang="en" lang="en">English</a>
+      <a class="code" href="https://github.com/gothfeetenjoyer/VisualizeYourBruises">GitHub</a>
+      <a class="b" href="atelier.html"><span>ouvrir&nbsp;</span>l’atelier</a>
+    </div>
+  </div>
+</header>
+
+<main id="contenu">
+
+<section id="scene" aria-labelledby="t-scene">
+  <div class="image">
+    <img src="img/accueil.webp" alt="" width="1200" height="600" fetchpriority="high">
+    <canvas id="screen" width="640" height="360" aria-hidden="true"></canvas>
+  </div>
+  <div class="large">
+    <div class="dit">
+      <h1 id="t-scene">Tes images bougent avec ton&nbsp;son, en&nbsp;direct.</h1>
+      <p>Un atelier libre et gratuit, dans le navigateur, pour tes sets et tes vidéos. Pas de compte, rien à installer.</p>
+      <p class="gestes"><a class="b rouge" href="atelier.html">ouvrir l’atelier</a><button class="b ligne" type="button" id="ecouter" hidden>écouter la démo</button></p>
+      <p class="reprise" id="reprise"></p>
+    </div>
+    <div class="scenes" id="scenes" role="group" aria-label="Changer d’image"></div>
+  </div>
+  <div class="entend">
+    <div class="large">
+      <ul class="noms" aria-label="Ce que la page entend, son par son"><li>kick</li><li>basse</li><li>acide</li><li>charley</li><li>clap</li><li>voix</li></ul>
+      <canvas class="traces" aria-hidden="true"></canvas>
+    </div>
+  </div>
+</section>
+
+<section id="comment" aria-labelledby="t-comment">
+  <div class="large">
+    <header>
+      <h2 id="t-comment">Comment ça marche</h2>
+      <p>Trois gestes suffisent. Essaie ici, puis continue dans l’atelier.</p>
+    </header>
+    <div class="essai">
+      <ol class="pas">
+        <li>
+          <h3>Pose une image</h3>
+          <p>Une photo, un dessin, un GIF, une vidéo, ou ta caméra. Elle reste sur ton ordinateur.</p>
+          <div class="choix" id="choix-image"></div>
+        </li>
+        <li>
+          <h3>Choisis un effet</h3>
+          <p><b data-n="presets">37</b> presets tout prêts, ou <b data-n="effets">42</b> effets à empiler et à régler toi-même.</p>
+          <div class="choix" id="choix-effet"></div>
+        </li>
+        <li>
+          <h3>Dis-lui quel son suivre</h3>
+          <p>La page reconnaît chaque son à part. Chaque réglage de chaque effet peut suivre le sien.</p>
+          <div class="choix" id="choix-son"></div>
+        </li>
+      </ol>
+      <div class="vue">
+        <div class="cadre" id="vue"><img src="img/essai.webp" alt="" width="960" height="540" loading="lazy"></div>
+        <p class="gestes"><a class="b ligne" id="suite" href="atelier.html">continuer dans l’atelier</a><span id="dit-essai" role="status"></span></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="mesures" class="papier" aria-labelledby="t-mesures">
+  <div class="large">
+    <header>
+      <h2 id="t-mesures">L’écoute, mesurée</h2>
+      <p>Beaucoup d’outils similaires regardent si le volume saute dans une bande de fréquences. Ici, un petit réseau de neurones reconnaît chaque son. Les deux méthodes ont écouté les mêmes 40 minutes de hardtek.</p>
+    </header>
+<!-- mesures -->
+    <dl class="cles">
+      <div><dt>des kicks trouvés</dt><dd><b>99,8</b><i>%</i></dd><dd>outils similaires : 80,5 %</dd></div>
+      <div><dt>de retard sur un kick</dt><dd><b>11</b><i>ms</i></dd><dd>outils similaires : 61 ms</dd></div>
+      <div><dt>faux kicks en 10 minutes de set</dt><dd><b>4</b></dd><dd>outils similaires : 1 252</dd></div>
+    </dl>
+    <p class="legende"><span class="nous">cette page</span><span class="eux">outils similaires</span></p>
+    <div class="graphes">
+      <figure>
+        <figcaption><b>Trouvés</b><span>sur 100 sons joués, combien sont vus</span></figcaption>
+        <ul class="graphe">
+          <li><span class="lu">Sur 100 kicks joués, cette page en voit 99,8. Outils similaires : 80,5.</span><span class="son" aria-hidden="true">kick</span><span class="barres" aria-hidden="true"><i class="nous" style="--v: 99.8"><b>99,8</b></i><i class="eux" style="--v: 80.5"><b>80,5</b></i></span></li>
+          <li><span class="lu">Sur 100 claps joués, cette page en voit 99,1. Outils similaires : 83,1.</span><span class="son" aria-hidden="true">clap</span><span class="barres" aria-hidden="true"><i class="nous" style="--v: 99.1"><b>99,1</b></i><i class="eux" style="--v: 83.1"><b>83,1</b></i></span></li>
+          <li><span class="lu">Sur 100 charleys joués, cette page en voit 99,6. Outils similaires : 94,6.</span><span class="son" aria-hidden="true">charley</span><span class="barres" aria-hidden="true"><i class="nous" style="--v: 99.6"><b>99,6</b></i><i class="eux" style="--v: 94.6"><b>94,6</b></i></span></li>
+          <li><span class="lu">Sur 100 basses jouées, cette page en voit 98,5. Outils similaires : 92,9.</span><span class="son" aria-hidden="true">basse</span><span class="barres" aria-hidden="true"><i class="nous" style="--v: 98.5"><b>98,5</b></i><i class="eux" style="--v: 92.9"><b>92,9</b></i></span></li>
+          <li><span class="lu">Sur 100 acides joués, cette page en voit 98,2. Outils similaires : 93,3.</span><span class="son" aria-hidden="true">acide</span><span class="barres" aria-hidden="true"><i class="nous" style="--v: 98.2"><b>98,2</b></i><i class="eux" style="--v: 93.3"><b>93,3</b></i></span></li>
+        </ul>
+        <p class="axe" aria-hidden="true"><span>0</span><span>50</span><span>100 %</span></p>
+      </figure>
+      <figure>
+        <figcaption><b>Justes</b><span>sur 100 sons annoncés, combien sont vrais</span></figcaption>
+        <ul class="graphe">
+          <li><span class="lu">Sur 100 kicks annoncés par cette page, 99,8 sont vrais. Outils similaires : 47,2.</span><span class="son" aria-hidden="true">kick</span><span class="barres" aria-hidden="true"><i class="nous" style="--v: 99.8"><b>99,8</b></i><i class="eux" style="--v: 47.2"><b>47,2</b></i></span></li>
+          <li><span class="lu">Sur 100 claps annoncés par cette page, 99,8 sont vrais. Outils similaires : 32,2.</span><span class="son" aria-hidden="true">clap</span><span class="barres" aria-hidden="true"><i class="nous" style="--v: 99.8"><b>99,8</b></i><i class="eux" style="--v: 32.2"><b>32,2</b></i></span></li>
+          <li><span class="lu">Sur 100 charleys annoncés par cette page, 99,8 sont vrais. Outils similaires : 68,1.</span><span class="son" aria-hidden="true">charley</span><span class="barres" aria-hidden="true"><i class="nous" style="--v: 99.8"><b>99,8</b></i><i class="eux" style="--v: 68.1"><b>68,1</b></i></span></li>
+          <li><span class="lu">Sur 100 basses annoncées par cette page, 97,8 sont vraies. Outils similaires : 36,9.</span><span class="son" aria-hidden="true">basse</span><span class="barres" aria-hidden="true"><i class="nous" style="--v: 97.8"><b>97,8</b></i><i class="eux" style="--v: 36.9"><b>36,9</b></i></span></li>
+          <li><span class="lu">Sur 100 acides annoncés par cette page, 97,9 sont vrais. Outils similaires : 65,0.</span><span class="son" aria-hidden="true">acide</span><span class="barres" aria-hidden="true"><i class="nous" style="--v: 97.9"><b>97,9</b></i><i class="eux" style="--v: 65"><b>65,0</b></i></span></li>
+        </ul>
+        <p class="axe" aria-hidden="true"><span>0</span><span>50</span><span>100 %</span></p>
+      </figure>
+    </div>
+    <details class="tableau">
+      <summary>Les mêmes chiffres en tableau</summary>
+      <table>
+        <thead><tr><th rowspan="2" scope="col">son</th><th colspan="2" scope="colgroup">cette page</th><th colspan="2" scope="colgroup">outils similaires</th></tr><tr><th scope="col">trouvés</th><th scope="col">justes</th><th scope="col">trouvés</th><th scope="col">justes</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">kick</th><td>99,8 %</td><td>99,8 %</td><td>80,5 %</td><td>47,2 %</td></tr>
+          <tr><th scope="row">clap</th><td>99,1 %</td><td>99,8 %</td><td>83,1 %</td><td>32,2 %</td></tr>
+          <tr><th scope="row">charley</th><td>99,6 %</td><td>99,8 %</td><td>94,6 %</td><td>68,1 %</td></tr>
+          <tr><th scope="row">basse</th><td>98,5 %</td><td>97,8 %</td><td>92,9 %</td><td>36,9 %</td></tr>
+          <tr><th scope="row">acide</th><td>98,2 %</td><td>97,9 %</td><td>93,3 %</td><td>65,0 %</td></tr>
+        </tbody>
+      </table>
+    </details>
+<!-- /mesures -->
+    <div class="plus">
+      <h3>Comment c’est mesuré</h3>
+      <div>
+        <p>Les morceaux sont joués par TAWA, le logiciel du FM-1, dans un simulateur : on sait donc exactement quel son est joué, et quand. Il y a des kicks coupés, des montées, des drops et des filtres. Ces 40 minutes n’ont jamais servi à entraîner le réseau.</p>
+        <p>Il a quand même appris sur d’autres morceaux du même genre, donc il joue à domicile. Sur d’autres musiques, le kick tient presque partout. La basse longue du rap et la caisse claire du rock sont mal suivies.</p>
+        <p>Le retard est celui de la reconnaissance seule, une fois sur deux : l’entrée audio et l’écran ajoutent le leur.</p>
+        <p>La méthode des outils similaires a été refaite d’après l’un d’eux, avec les réglages qui lui réussissent le mieux sur ce test. <a href="https://github.com/gothfeetenjoyer/VisualizeYourBruises#lécoute-mesurée">Tous les chiffres, version par version</a></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="exemples" aria-labelledby="t-exemples">
+  <div class="large">
+    <header>
+      <h2 id="t-exemples">Des exemples à&nbsp;ouvrir et à&nbsp;démonter</h2>
+      <p>Chacun s’ouvre dans l’atelier avec ses calques et ses effets. Change l’image, garde le reste. Les gravures, les tableaux et les photos viennent d’un musée et sont dans le domaine public.</p>
+    </header>
+<!-- exemples -->
+    <ul class="grille">
+      <li><a href="atelier.html#ex-memento"><span class="cadre" data-ex="ex-memento"><img src="img/ex/memento.webp" alt="" width="640" height="360" loading="lazy"></span><b>memento mori</b><small>Maître IAM de Zwolle, fin du XVe siècle</small></a></li>
+      <li><a href="atelier.html#ex-soir"><span class="cadre" data-ex="ex-soir"><img src="img/ex/soir.webp" alt="" width="640" height="360" loading="lazy"></span><b>ce soir</b><small>mots et motifs</small></a></li>
+      <li><a href="atelier.html#ex-chaines"><span class="cadre" data-ex="ex-chaines"><img src="img/ex/chaines.webp" alt="" width="640" height="360" loading="lazy"></span><b>chaînes</b><small>Robert Howlett, 1857</small></a></li>
+      <li><a href="atelier.html#ex-danse"><span class="cadre" data-ex="ex-danse"><img src="img/ex/danse.webp" alt="" width="640" height="360" loading="lazy"></span><b>danse des morts</b><small>Anonyme allemand, XVIe siècle</small></a></li>
+      <li><a href="atelier.html#ex-radio"><span class="cadre" data-ex="ex-radio"><img src="img/ex/radio.webp" alt="" width="640" height="360" loading="lazy"></span><b>radiographie</b><small>Josef Maria Eder et Eduard Valenta, 1896</small></a></li>
+      <li><a href="atelier.html#ex-bisou"><span class="cadre" data-ex="ex-bisou"><img src="img/ex/bisou.webp" alt="" width="640" height="360" loading="lazy"></span><b>bisou</b><small>mots et motifs</small></a></li>
+      <li><a href="atelier.html#ex-orage"><span class="cadre" data-ex="ex-orage"><img src="img/ex/orage.webp" alt="" width="640" height="360" loading="lazy"></span><b>orage</b><small>Le Greco, vers 1599</small></a></li>
+      <li><a href="atelier.html#ex-blanche"><span class="cadre" data-ex="ex-blanche"><img src="img/ex/blanche.webp" alt="" width="640" height="360" loading="lazy"></span><b>nuit blanche</b><small>mots et motifs</small></a></li>
+      <li><a href="atelier.html#ex-parade"><span class="cadre" data-ex="ex-parade"><img src="img/ex/parade.webp" alt="" width="640" height="360" loading="lazy"></span><b>parade</b><small>Georges Seurat, 1888</small></a></li>
+      <li><a href="atelier.html#ex-regard"><span class="cadre" data-ex="ex-regard"><img src="img/ex/regard.webp" alt="" width="640" height="360" loading="lazy"></span><b>regard</b><small>Anonyme américain, vers 1840</small></a></li>
+      <li><a href="atelier.html#ex-bougie"><span class="cadre" data-ex="ex-bougie"><img src="img/ex/bougie.webp" alt="" width="640" height="360" loading="lazy"></span><b>bougies</b><small>Georges de La Tour, vers 1640</small></a></li>
+      <li><a href="atelier.html#ex-bleu"><span class="cadre" data-ex="ex-bleu"><img src="img/ex/bleu.webp" alt="" width="640" height="360" loading="lazy"></span><b>un bleu</b><small>mots et motifs</small></a></li>
+    </ul>
+    <details class="sources">
+      <summary>D’où viennent les images</summary>
+      <ul>
+        <li><a href="https://www.metmuseum.org/art/collection/search/367226">Memento mori</a><span>Maître IAM de Zwolle, fin du XVe siècle</span></li>
+        <li><a href="https://www.metmuseum.org/art/collection/search/283083">Les chaînes du Great Eastern</a><span>Robert Howlett, 1857</span></li>
+        <li><a href="https://pdimagearchive.org/images/3128e3e9-b018-4a63-a7d7-7a6656a41bb7">Grenouilles aux rayons X</a><span>Josef Maria Eder et Eduard Valenta, 1896</span></li>
+        <li><a href="https://www.metmuseum.org/art/collection/search/334871">La danse des morts</a><span>Anonyme allemand, XVIe siècle</span></li>
+        <li><a href="https://www.metmuseum.org/art/collection/search/436575">Vue de Tolède</a><span>Le Greco, vers 1599</span></li>
+        <li><a href="https://www.metmuseum.org/art/collection/search/436839">La Madeleine pénitente</a><span>Georges de La Tour, vers 1640</span></li>
+        <li><a href="https://www.metmuseum.org/art/collection/search/437654">Parade de cirque</a><span>Georges Seurat, 1888</span></li>
+        <li><a href="https://www.metmuseum.org/art/collection/search/16606">Les yeux d’un amour</a><span>Anonyme américain, vers 1840</span></li>
+      </ul>
+    </details>
+<!-- /exemples -->
+  </div>
+</section>
+
+<section id="set" aria-labelledby="t-set">
+  <div class="large">
+    <header>
+      <h2 id="t-set">Pendant un set</h2>
+      <p>Les scènes changent à la main, toutes seules, ou au drop. Un contrôleur MIDI peut aussi les piloter.</p>
+    </header>
+    <div>
+      <div class="film" id="film"><img src="img/atelier.webp" alt="L’atelier : l’image au milieu, ses calques et ses effets à gauche, ses réglages à droite, le son et les scènes en bas" width="1280" height="720" loading="lazy"><p>la vidéo arrive bientôt</p></div>
+      <div class="listes">
+        <div>
+          <h3>Ce que la page écoute</h3>
+          <ul>
+            <li>un micro, une carte son, une table de mixage</li>
+            <li>un FM-1 branché en USB</li>
+            <li>un onglet, ou un morceau à toi</li>
+            <li>le MIDI, sans aucun son</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Ce que tu en fais</h3>
+          <ul>
+            <li>une fenêtre à part, pour un projecteur ou un deuxième écran</li>
+            <li>un onglet à partager, avec l’image seule</li>
+            <li>le plein écran</li>
+            <li>un film avec le son, ou une image en 4K</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="questions" aria-labelledby="t-questions">
+  <div class="large deux">
+    <header><h2 id="t-questions">Questions</h2></header>
+    <div class="questions">
+      <details>
+        <summary>C’est vraiment gratuit ?</summary>
+        <p>Oui. Le code est ouvert, sous licence MIT : tu peux t’en servir en concert, le copier et le modifier. Pas de compte, pas de publicité, pas de filigrane.</p>
+      </details>
+      <details>
+        <summary>Où vont mes images et mon son ?</summary>
+        <p>Nulle part. Tout reste dans ton navigateur, sur ton ordinateur. Rien n’est envoyé.</p>
+      </details>
+      <details>
+        <summary>Ça marche avec quelles musiques ?</summary>
+        <p>L’écoute a surtout appris sur la hardtek et la techno. Le kick est bien suivi presque partout. Pour le rap ou le rock, fais plutôt réagir tes effets au kick, au volume, ou à une bande de fréquences que tu dessines.</p>
+      </details>
+      <details>
+        <summary>Il faut quel ordinateur ?</summary>
+        <p>Un ordinateur avec Chrome ou Edge, c’est le plus sûr. La page baisse toute seule la qualité si l’image ralentit. Sur un téléphone, tu peux essayer, mais c’est petit.</p>
+      </details>
+      <details>
+        <summary>Et sans internet ?</summary>
+        <p>Après une première visite, l’atelier s’ouvre aussi sans réseau, avec tes projets.</p>
+      </details>
+      <details>
+        <summary>Et avec un FM-1 ?</summary>
+        <p>La page est née pour des sets de hardtek sur un M-VAVE FM-1. Branché en USB, il est écouté directement. Avec TAWA dedans, la page peut aussi le suivre par le MIDI, sans aucun son.</p>
+      </details>
+      <details>
+        <summary>Et les flashs ?</summary>
+        <p>L’option « flashs doux » est allumée au départ : pas plus de trois éclairs par seconde. Une image qui clignote peut quand même déclencher une crise d’épilepsie, alors préviens ton public.</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<section id="fin" aria-labelledby="t-fin">
+  <div class="image"><img src="img/ex/danse-nuit.webp" alt="" width="1280" height="720" loading="lazy"></div>
+  <div class="large">
+    <h2 id="t-fin">Pose ta première image.</h2>
+    <p class="gestes"><a class="b rouge" href="atelier.html">ouvrir l’atelier</a></p>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="large">
+    <p class="signature" aria-hidden="true"><span>Visualize Your Bruises</span></p>
+    <ul>
+      <li><a href="atelier.html">l’atelier</a></li>
+      <li><a href="https://github.com/gothfeetenjoyer/VisualizeYourBruises">le code</a></li>
+      <li><a href="https://github.com/gothfeetenjoyer/VisualizeYourBruises/issues/new">signaler un problème</a></li>
+      <li><a href="en/" hreflang="en" lang="en" class="langue">English</a></li>
+    </ul>
+    <p>Code et exemples sous licence MIT. Images anciennes : The Metropolitan Museum of Art, New York, domaine public.</p>
+  </div>
+</footer>
 </body>
 </html>

@@ -13,10 +13,15 @@ written in French, short and plain, and said in English too (see "The two langua
 - A sober dark workshop, not one look: the page fades behind the picture (few boxes, thin red lines, no round buttons), but a cute
   cat, a clown or a body must all be at home. Their own taste: grain, dots, smoke, things that melt, flat and misty, never smooth 3D;
   blacks, off white, red as an accent.
-- No example that looks made by an AI: the clown, the cat, the face and the eye went for that reason. The examples are motifs, words and one X-ray hand.
-  The old pictures stay in `img/` only for the projects already made with them.
+- A home page like the other tools of the kind have (`index.html`): the way into the workshop at the top, always in sight, what it does, how it works,
+  the measures, the examples. The workshop is at `atelier.html`; an address with a project in it (`#…`) given before that still opens there.
+- No example that looks made by an AI: the clown, the cat, the face and the eye went for that reason. The examples are words, motifs, and engravings,
+  paintings and photographs in the public domain; the chains and the barbed wire are drawn in coarse pixels after photographs of real ones (the drawn
+  ones were "moche"). The old pictures stay in `img/` only for the projects already made with them.
+- Words and boxes are aligned, everywhere: the rules are at the top of `css/app.css` and of `css/accueil.css` (one gutter, the same first and last edge
+  for everything in a column, five sizes of letters, steps of 4 to 32). A new thing starts on an edge that is already there.
 - Their photos are references or other people's art: never in this public repository, nor anything made from them, nor their
-  recordings. The example pictures (`img/*.webp`) were made for the site. No name, no address in a commit.
+  recordings. The old example pictures (`img/*.webp`) were made for the site; the museum's are in `img/musee`. No name, no address in a commit.
 - It must always be seen what an effect reacts to, and changing it (kick, acid, bass…) takes one gesture.
 - Simple first: an effect is chosen from a preset shown on the picture itself; the fine settings come after.
 
@@ -66,7 +71,14 @@ other sites of the account). `main` is the site (GitHub Pages, from the branch).
   chosen or dropped; `replaceWith()` changes the picture of a layer and keeps the rest (`replaced()` in `model.js` says what stays).
   `follow.js`: what each effect and layer reacts to, said on its row and changed in one gesture. `logo.js`: the name, worn letters on a
   smoke of points; the person asked for this one and found a clean one worse.
-- `js/ui/welcome.js`: what the first visit shows. `js/video.js`: the address of the film that shows how the page is used; empty, its place says it is coming.
+- The home page: `index.html`, in French, `css/accueil.css`, `js/accueil.js` (the engine at work at the top, the try in three choices, the examples moving when
+  seen). It is whole without JavaScript, with still pictures. `node tools/accueil.mjs` writes in it what is true elsewhere (the measures of `README.md`,
+  the examples, the counts) and makes `en/index.html` from it, with the words of `tools/accueil-en.mjs`: run it after any change to these, never write in
+  `en/index.html`. `js/vitrine.js`: what plays at the top. `css/base.css`: what both pages share. `js/ui/links.js`: what leads out of the workshop.
+  `js/video.js`: the address of the film that shows how the page is used; empty, its place says it is coming.
+- `js/musee.js`: the museum pictures, each with its author, its year and its page. `tools/musee.py` cut and coloured them from the originals (not in the
+  repository). `tools/vignettes.mjs`: the still pictures of the home page, of the README and of a shared link, drawn by the engine: again after a change to
+  an example.
 - `js/app.js`: the loop, and the quality that follows what the graphics card can do.
 - `sw.js`: the site without the network; its list of files is checked by `tests/site.mjs`: a file added goes there.
 
@@ -75,8 +87,8 @@ other sites of the account). `main` is the site (GitHub Pages, from the branch).
 The code speaks French. `h()` in `dom.js` passes every text, `title`, `aria-label` and `placeholder` through `tr()` (`js/lang.js`), which looks it up in
 `js/en.js`, one line each: `French = English`. A sentence with something in it goes in `SHAPES` (`*` left as it is, `~` said in English too). What the player
 wrote is given to `h()` as `asIs(text)`: never looked up. A text written by hand in the page (`textContent`) needs `tr()`. A new text, effect, preset or setting needs its
-line: `tests/lang.test.mjs` and `anglais` in `tests/site.mjs` say which are missing. New shared things are imported from new files, not from `dom.js`: a page open
-since yesterday may have an old `dom.js` in its cache. `en/index.html` is the address to share in English (its own preview), then the same page with `?lang=en`;
+line: `tests/lang.test.mjs` and `anglais` in `tests/site.mjs` say which are missing (for the home page: `tools/accueil.mjs`). New shared things are imported from new files, not from `dom.js`: a page open
+since yesterday may have an old `dom.js` in its cache. `en/index.html` is the address to share in English (its own preview); the workshop in English is `atelier.html?lang=en`, then whatever was chosen last;
 `README.en.md` is the short README in English.
 
 ## The bench of the README
@@ -91,10 +103,10 @@ Under it, two tables made the same way: « Avec le MIDI seul » (`oreille/midi/p
 ## Before pushing
 
 ```
-node --test 'tests/*.test.mjs'     # 40 s: the ear, MIDI, the English words, the presets, the project files
+node --test 'tests/*.test.mjs'     # 40 s: the ear, MIDI, the English words, the home page, the presets, the project files
 node tests/shaders.mjs             # 20 s: every effect, motif, blend, preset is drawn and changes the picture
 node tests/site.mjs [names]        # 3 min: the page used as a person would, in Chromium; with a MIDI made of nothing (fake-midi.js, fake-fm1.js, fm1.json)
 ```
 
-Look at what a change to a shader or a preset gives, on `img/visage.webp` (dark), on `img/clown.webp` (colours, transparent) and moving: the tests only say
+Look at what a change to a shader or a preset gives, on `img/musee/squelette.webp` (cut out, dark), on `img/musee/parade.webp` (colours) and moving: the tests only say
 that something is drawn. Playwright comes with the machine: do not install it. No GPU here: the pictures per second mean nothing.
