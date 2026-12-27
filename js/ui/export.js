@@ -1,6 +1,7 @@
 // Showing and keeping: the window apart, full screen, a film with its sound, a picture, a project file.
 import { S, edit, emit, scene } from '../state.js';
 import { button, dialog, h, icon, segments, toast, toggle } from './dom.js';
+import { lang } from '../lang.js';
 import { FORMATS, clean, mediasOf, uid } from '../model.js';
 import { aspect, canvas, ear, engine, media } from '../core.js';
 import { View } from '../gfx/engine.js';
@@ -25,7 +26,7 @@ export function filmNow(bars = 0) {
 function roll() {
   const st = canvas.captureStream(film.fps), a = film.sound && ear.audioTrack(); if (a) st.addTrack(a); const parts = [], { width: w, height: hh } = canvas; film.wait = false; film.t0 = performance.now(); film.beat = player.beat;
   recorder = new MediaRecorder(st, { mimeType: film.type, videoBitsPerSecond: Math.min(6e7, w * hh * film.fps * .14), audioBitsPerSecond: 256000 }); recorder.ondataavailable = (e) => e.data.size && parts.push(e.data);
-  recorder.onstop = () => { st.getTracks().forEach((t) => t.stop()); const b = new Blob(parts, { type: film.type.split(';')[0] }); save(b, `${slug(S.project.name)}.${film.type.includes('mp4') ? 'mp4' : 'webm'}`); toast(`Film gardé, ${(b.size / 1e6).toFixed(1).replace('.', ',')} Mo`); }; recorder.start(1000);
+  recorder.onstop = () => { st.getTracks().forEach((t) => t.stop()); const b = new Blob(parts, { type: film.type.split(';')[0] }); save(b, `${slug(S.project.name)}.${film.type.includes('mp4') ? 'mp4' : 'webm'}`); toast(`Film gardé, ${(b.size / 1e6).toFixed(1).replace('.', lang === 'en' ? '.' : ',')} Mo`); }; recorder.start(1000);
 }
 export function stopFilm() { if (!film.on) return; film.on = false; if (recorder?.state === 'recording') recorder.stop(); recorder = null; emit('quality'); }
 export function tickFilm(sig) { if (!film.on) return; if (film.wait) { if (Math.floor(sig.beat / 4) !== film.bar && film.bar !== undefined) roll(); film.bar = Math.floor(sig.beat / 4); return; } film.bar = undefined; if (!recorder) return; film.time = (performance.now() - film.t0) / 1000; if (film.bars && sig.beat >= film.beat + film.bars * 4) stopFilm(); }

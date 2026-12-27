@@ -1,6 +1,7 @@
 // The list of layers: the one on top first, each with its effects in the order they pass.
 import { S, edit, on, scene, select } from '../state.js';
 import { button, h, icon, iconButton, menu, prompt, toast } from './dom.js';
+import { asIs, tr } from '../lang.js';
 import { EFFECTS } from '../gfx/effects.js';
 import { MANY, cleanFx, clone, copyOf, uid } from '../model.js';
 import { layerPicture, thumbs } from '../core.js';
@@ -30,31 +31,31 @@ export function moveNow(by) {
 const copied = () => { const c = kept('effets', null), fx = cleanFx(c?.fx); return fx.length ? { name: String(c.name).slice(0, 60), fx } : null; };
 const copyFx = (name, fx) => { keep('effets', { name, fx }); toast(fx.length > 1 ? `Les ${fx.length} effets de « ${name} » sont copiés. Colle-les par les trois points d’un autre calque.` : `« ${name} » est copié. Colle-le par les trois points d’un calque.`); };
 function paste(l, c, instead) {
-  const fx = looks.wear(c.fx), room = instead ? MANY : MANY - l.fx.length; if (fx.length > room) toast(`${MANY} effets au plus sur un calque : ${room ? `les ${room} premiers sont collés` : 'il n’y a plus de place'}.`); if (room) edit(() => { l.fx = [...(instead ? [] : l.fx), ...fx.slice(0, room)]; S.layer = l.id; S.fx = null; });
+  const fx = looks.wear(c.fx), room = instead ? MANY : MANY - l.fx.length; if (fx.length > room) toast(room ? `${MANY} effets au plus sur un calque : les ${room} premiers sont collés.` : `${MANY} effets au plus sur un calque : il n’y a plus de place.`); if (room) edit(() => { l.fx = [...(instead ? [] : l.fx), ...fx.slice(0, room)]; S.layer = l.id; S.fx = null; });
 }
-const pasting = (l) => { const c = copied(), what = c && (c.fx.length > 1 ? `les ${c.fx.length} effets` : 'l’effet'); return !c ? [] : l.fx.length ? [{ text: 'coller à la place des siens', hint: c.name, do: () => paste(l, c, true) }, { text: 'coller en plus des siens', hint: c.name, do: () => paste(l, c) }] : [{ text: `coller ${what}`, hint: c.name, do: () => paste(l, c) }]; };
+const pasting = (l) => { const c = copied(), what = c && (c.fx.length > 1 ? `les ${c.fx.length} effets` : 'l’effet'); return !c ? [] : l.fx.length ? [{ text: 'coller à la place des siens', hint: asIs(c.name), do: () => paste(l, c, true) }, { text: 'coller en plus des siens', hint: asIs(c.name), do: () => paste(l, c) }] : [{ text: `coller ${what}`, hint: asIs(c.name), do: () => paste(l, c) }]; };
 
 const sheet = (l) => [
   { text: 'renommer', icon: 'word', do: () => rename(l) },
   l.type !== 'all' && { text: 'remplacer', icon: 'image', hint: 'ses effets restent', do: async () => { const f = await pickFiles('image/*,video/*', true); if (f.length) replaceWith(l.id, f); } },
   { text: 'dupliquer', icon: 'layers', hint: 'Ctrl D', do: duplicateNow }, { text: 'monter', hint: 'Ctrl ↑', do: () => moveNow(1) }, { text: 'descendre', hint: 'Ctrl ↓', do: () => moveNow(-1) },
-  S.project.scenes.length > 1 && { text: 'copier dans une autre scène', do: () => menu(box.querySelector('.on') || box, S.project.scenes.map((sc, i) => sc !== scene() && { text: `${i + 1}. ${sc.name}`, do: () => { edit(() => sc.layers.push(copyOf(l))); toast(`« ${l.name} » est aussi dans « ${sc.name} »`); } })) },
+  S.project.scenes.length > 1 && { text: 'copier dans une autre scène', do: () => menu(box.querySelector('.on') || box, S.project.scenes.map((sc, i) => sc !== scene() && { text: asIs(`${i + 1}. ${sc.name}`), do: () => { edit(() => sc.layers.push(copyOf(l))); toast(`« ${l.name} » est aussi dans « ${sc.name} »`); } })) },
   '-', l.fx.length > 0 && { text: 'copier ses effets', icon: 'copy', do: () => copyFx(l.name, l.fx) }, ...pasting(l),
   l.type !== 'all' && { text: l.lock ? 'déverrouiller' : 'verrouiller', icon: 'lock', hint: l.lock ? '' : 'il ne bouge plus sur l’image', do: () => lockNow(l) },
   { text: 'garder ce calque', icon: 'folder', hint: 'pour tes autres projets', do: () => prompt('garder ce calque', l.name, 'garder', async (v) => { await looks.keepLayer(v, l); toast(`« ${v} » t’attend dans « ajouter un calque »`); }) },
   '-', { text: 'supprimer', icon: 'x', hint: 'Suppr', do: removeNow },
 ];
-const slip = (f) => [{ text: 'dupliquer', icon: 'layers', hint: 'Ctrl D', do: duplicateNow }, { text: 'copier', icon: 'copy', do: () => copyFx(EFFECTS[f.type].name, [f]) }, { text: 'plus tôt', hint: 'Ctrl ↑', do: () => moveNow(1) }, { text: 'plus tard', hint: 'Ctrl ↓', do: () => moveNow(-1) }, '-', { text: 'supprimer', icon: 'x', hint: 'Suppr', do: removeNow }];
+const slip = (f) => [{ text: 'dupliquer', icon: 'layers', hint: 'Ctrl D', do: duplicateNow }, { text: 'copier', icon: 'copy', do: () => copyFx(tr(EFFECTS[f.type].name), [f]) }, { text: 'plus tôt', hint: 'Ctrl ↑', do: () => moveNow(1) }, { text: 'plus tard', hint: 'Ctrl ↓', do: () => moveNow(-1) }, '-', { text: 'supprimer', icon: 'x', hint: 'Suppr', do: removeNow }];
 const rename = (l) => prompt('renommer le calque', l.name, 'renommer', (v) => edit(() => { l.name = v; }));
 export const lockNow = (l) => edit(() => { if (l.lock) delete l.lock; else l.lock = true; });
 
 function row(layer, fx = null) {
   const o = fx || layer, name = fx ? EFFECTS[fx.type].name : layer.name, on = S.layer === layer.id && S.fx === (fx?.id || null), pick = () => select(layer.id, fx?.id || null);
   const more = (e) => { e.preventDefault(); e.stopPropagation(); const at = e.type === 'contextmenu' ? new DOMRect(e.clientX, e.clientY, 0, 0) : e.currentTarget.getBoundingClientRect(); pick(); menu({ getBoundingClientRect: () => at }, fx ? slip(fx) : sheet(layer)); }; // picking it draws the list again: the place is taken before
-  const el = h(fx ? '.fxrow' : '.lrow', { class: (on ? 'on ' : '') + (o.on ? '' : 'off'), 'data-id': o.id, tabIndex: 0, role: 'button', 'aria-pressed': String(on), 'aria-label': name, onclick: pick, oncontextmenu: more, ondblclick: () => !fx && rename(layer), onkeydown: (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) pick(); } },
+  const el = h(fx ? '.fxrow' : '.lrow', { class: (on ? 'on ' : '') + (o.on ? '' : 'off'), 'data-id': o.id, tabIndex: 0, role: 'button', 'aria-pressed': String(on), 'aria-label': fx ? name : asIs(name), onclick: pick, oncontextmenu: more, ondblclick: () => !fx && rename(layer), onkeydown: (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) pick(); } },
     h('span.grip', { title: 'Glisse pour déplacer' }, icon('grip', 14)),
     !fx && h('span.th', { class: layer.type === 'all' ? 'all' : '' }, layer.type !== 'all' && thumbs.of('l:' + layer.id, 84, 56, layerPicture(layer), { rate: 5, boost: 2.4 }), layer.lock && h('span.locked', { title: 'Verrouillé' }, icon('lock', 12))),
-    h('span.nm', null, name), tag(o, name), iconButton('dots', `Plus, ${name}`, more, { cls: 'more' }), iconButton(o.on ? 'eye' : 'noeye', o.on ? `Cacher ${name}` : `Montrer ${name}`, (e) => { e.stopPropagation(); edit(() => { o.on = !o.on; }); }));
+    h('span.nm', null, fx ? name : asIs(name)), tag(o, fx ? tr(name) : name), iconButton('dots', `Plus, ${name}`, more, { cls: 'more' }), iconButton(o.on ? 'eye' : 'noeye', o.on ? `Cacher ${name}` : `Montrer ${name}`, (e) => { e.stopPropagation(); edit(() => { o.on = !o.on; }); }));
   takes(el, () => (fx ? effectInHand(layer, fx) : layerInHand(layer))); return el;
 }
 
@@ -67,7 +68,7 @@ const layerInHand = (l) => ({
   drop: ({ id, after }) => { const o = layerOf(l.id), next = o && put(scene().layers, o, id, !after); if (next) edit((p, sc) => { sc.layers = next; }); },
 });
 const effectInHand = (l, f) => ({
-  name: EFFECTS[f.type].name, scroll: list,
+  name: tr(EFFECTS[f.type].name), scroll: list,
   over: (e) => {
     if (!inList(e)) return null; const lay = lays().find((x) => { const r = x.getBoundingClientRect(); return e.clientY >= r.top && e.clientY < r.bottom; }) || lays().at(e.clientY < list().getBoundingClientRect().top ? 0 : -1); if (!lay) return null;
     const to = lay.dataset.id, head = lay.querySelector('.lrow'), rows = [...lay.querySelectorAll('.fxrow')]; return rows.length && (to === l.id || e.clientY > head.getBoundingClientRect().bottom) ? { to, ...between(rows, e) } : { to, into: head };

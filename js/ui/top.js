@@ -11,6 +11,7 @@ import { enter } from './live.js';
 import { openKeys } from './keys.js';
 import { addEffect } from './pickers.js';
 import { logo as drawn } from './logo.js';
+import { other, trouble } from './welcome.js';
 
 const CODE = 'https://github.com/gothfeetenjoyer/VisualizeYourBruises';
 const top = document.getElementById('top'), tabs = document.getElementById('tabs');
@@ -20,11 +21,12 @@ const name = h('span'), project = h('button.project', { type: 'button', 'aria-ha
   { text: 'renommer', icon: 'word', do: () => prompt('renommer le projet', S.project.name, 'renommer', (v) => edit((p) => { p.name = v; })) },
   { text: 'dupliquer', icon: 'layers', do: async () => { await keepNow(); openOne({ ...clone(S.project), id: uid(), name: S.project.name + ' 2', example: undefined }); await keepNow(); } },
   { text: 'garder dans un fichier', icon: 'folder', do: async () => save(await projectFile(), S.project.name.replace(/[^\p{L}\p{N} _-]/gu, '') + '.vyb') }, '-',
-  { text: 'ouvrir un fichier', do: async () => { const [f] = await pickFiles('.vyb'); if (f) arrive.open(f); } },
+  { text: 'ouvrir un fichier', do: async () => { const [f] = await pickFiles('.vyb'); if (f) arrive.open(f); } }, '-',
+  { text: 'signaler un problème', hint: 'sur GitHub', do: () => window.open(trouble(), '_blank', 'noopener') },
 ]) }, name, icon('down', 14));
 const back = iconButton('undo', 'Annuler (Ctrl Z)', () => undo()), again = iconButton('redo', 'Refaire (Ctrl maj Z)', () => redo()), rec = iconButton('rec', 'Filmer', () => filmNow(), { solid: true, cls: 'rec tel' });
 const logo = h('a.logo', { href: './', title: 'Tous les projets', onclick: (e) => { if (e.ctrlKey || e.metaKey) return; e.preventDefault(); if (S.project) goHome(); } }, drawn({ size: 26, grains: 22 }));
-top.append(logo, h('span.sep.work'), h('.work.now', null, project, back, again), h('span.gap'), button('raccourcis', openKeys, { icon: 'keys', cls: 'soft desk' }), h('a.b.soft.outside', { href: CODE, target: '_blank', rel: 'noopener' }, 'le code sur GitHub'), h('.work.go', null, rec, button('exporter', openExport, { cls: 'export' }), button('en scène', () => enter(), { icon: 'full', cls: 'red' })));
+top.append(logo, h('span.sep.work'), h('.work.now', null, project, back, again), h('span.gap'), button('raccourcis', openKeys, { icon: 'keys', cls: 'soft desk' }), h('a.b.soft.outside', { href: trouble(), target: '_blank', rel: 'noopener' }, 'signaler un problème'), h('a.b.soft.outside', { href: CODE, target: '_blank', rel: 'noopener' }, 'le code'), other(), h('.work.go', null, rec, button('exporter', openExport, { cls: 'export' }), button('en scène', () => enter(), { icon: 'full', cls: 'red' })));
 
 const TABS = [['calques', 'layers'], ['effets', 'drop'], ['réglages', 'knobs'], ['son', 'wave'], ['scènes', 'film']];
 export function goTab(t) { document.body.dataset.tab = t; for (const b of tabs.children) b.setAttribute('aria-pressed', String(b.dataset.t === t)); }

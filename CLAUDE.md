@@ -1,17 +1,20 @@
 # Visualize Your Bruises: notes for Claude sessions
 
 A free workshop in the browser: pictures that move to the sound, made for the player's hardtek sets on an M-VAVE FM-1 (TAWA),
-beside their page "mes sets". The person writes French and is on a phone: every text of the page is in French, short and plain.
-Code, names and comments are in English.
+beside their page "mes sets", and soon proposed to other people. The person writes French and is on a phone: every text of the page is
+written in French, short and plain, and said in English too (see "The two languages"). Code, names and comments are in English.
 
 ## What was decided with the person
 
-- **Never MIDI.** "mes sets" keeps the FM-1's MIDI port: on Windows only one page can hold it. Here the FM-1 is heard by its USB
-  audio input only. `tests/site.mjs` counts the calls to `requestMIDIAccess`: zero.
+- **One sound at a time, really.** MIDI is one of the sounds to choose, never opened unless it is chosen (or a controller is switched on) and given back whole
+  as soon as another one is; the microphone the same way. "mes sets" talks to the FM-1 by MIDI, on Windows one program at a time holds a port, and two pages asking
+  the FM-1 at once would get each other's answers: so beside it the FM-1 is heard by its USB audio input. `tests/site.mjs` checks both ways (`midi`), and that every other test never calls `requestMIDIAccess`.
 - **Never break what works.** The person said it more than once: each change comes with its test, and all of them pass before a push.
 - A sober dark workshop, not one look: the page fades behind the picture (few boxes, thin red lines, no round buttons), but a cute
   cat, a clown or a body must all be at home. Their own taste: grain, dots, smoke, things that melt, flat and misty, never smooth 3D;
   blacks, off white, red as an accent.
+- No example that looks made by an AI: the clown, the cat, the face and the eye went for that reason. The examples are motifs, words and one X-ray hand.
+  The old pictures stay in `img/` only for the projects already made with them.
 - Their photos are references or other people's art: never in this public repository, nor anything made from them, nor their
   recordings. The example pictures (`img/*.webp`) were made for the site. No name, no address in a commit.
 - It must always be seen what an effect reacts to, and changing it (kick, acid, bass…) takes one gesture.
@@ -42,6 +45,13 @@ other sites of the account). `main` is the site (GitHub Pages, from the branch).
   loop made here, and `mime`, the same without a sound. `wires.js`: a setting pulled by a sound, `{ src, mode: hit | flow, to, gain,
   gate, up, down, every }`; sounds less than a quarter of a second apart make it fall faster, so that each kick of KICK VAR is seen
   (`tests/wires.test.mjs`). In the code the hats are `air`; until version 1 of the projects `voice` was in fact the acid (`clean()` turns it).
+- MIDI: `midi.js` opens the ports in a small hidden frame, because Chrome on Windows keeps a port until the page that opened it is gone: closing is taking the
+  frame away (reasoned from Chrome's own notes, not tried on Windows from here). `played.js` turns what comes into the frames the ear would have given.
+  `notes.js`: the notes and the clock of any machine. `fm1.js`: an FM-1 running TAWA, which sends no notes: it is asked every 13 ms for the loudness of what
+  leaves it (its STATUS answer, three bands and the peak, a value every 6 ms), and its drums and its track; `bassOf`, `acidOf`, `endOf` write what TAWA's
+  generator writes from the same seed, dice for dice. A small network (`fm1-tables.js`) tells the sounds from both. A change in TAWA's generator or in
+  those answers must be followed here. How it learned: `oreille/midi/` in the project's files. `wires.js` has `cc`, a knob of a controller; what it does is
+  taught in `js/ui/midi.js`.
 - `js/gfx/effects.js`: the effects, one `add(family, id, name, settings, wires, shader, more)` each. A shader is `vec4 fx(vec2 v)`, colours
   premultiplied, `p_<setting>` its settings, `ph` its own clock, `px` a pixel at 1080 lines: sizes are written in those pixels, so
   a picture looks the same at every quality. `motifs.js`: pictures from nothing. `engine.js`: layers, copies, movements, chains,
@@ -56,8 +66,18 @@ other sites of the account). `main` is the site (GitHub Pages, from the branch).
   chosen or dropped; `replaceWith()` changes the picture of a layer and keeps the rest (`replaced()` in `model.js` says what stays).
   `follow.js`: what each effect and layer reacts to, said on its row and changed in one gesture. `logo.js`: the name, worn letters on a
   smoke of points; the person asked for this one and found a clean one worse.
+- `js/ui/welcome.js`: what the first visit shows. `js/video.js`: the address of the film that shows how the page is used; empty, its place says it is coming.
 - `js/app.js`: the loop, and the quality that follows what the graphics card can do.
 - `sw.js`: the site without the network; its list of files is checked by `tests/site.mjs`: a file added goes there.
+
+## The two languages
+
+The code speaks French. `h()` in `dom.js` passes every text, `title`, `aria-label` and `placeholder` through `tr()` (`js/lang.js`), which looks it up in
+`js/en.js`, one line each: `French = English`. A sentence with something in it goes in `SHAPES` (`*` left as it is, `~` said in English too). What the player
+wrote is given to `h()` as `asIs(text)`: never looked up. A text written by hand in the page (`textContent`) needs `tr()`. A new text, effect, preset or setting needs its
+line: `tests/lang.test.mjs` and `anglais` in `tests/site.mjs` say which are missing. New shared things are imported from new files, not from `dom.js`: a page open
+since yesterday may have an old `dom.js` in its cache. `en/index.html` is the address to share in English (its own preview), then the same page with `?lang=en`;
+`README.en.md` is the short README in English.
 
 ## The bench of the README
 
@@ -65,14 +85,16 @@ The person asked for it: « L'écoute, mesurée » in `README.md` is measured ag
 with a new line in the table of the versions. The other column says « outils similaires »: never the name of a tool, there or in a commit.
 The bench is `sim/banc.py` in the project's files (`visualize-your-bruises/oreille/`, how to run it in its `LISEZMOI.md`); it writes between
 the two `banc` marks. Its 40 minutes are kept for it: never learned from, no threshold chosen on them. If a number goes down, say so.
+Under it, two tables made the same way: « Avec le MIDI seul » (`oreille/midi/page.mjs` on the same minutes, after every change to `fm1.js` or its tables) and
+« Sur d'autres musiques » (`sim/genres.py`, after every change to the ear).
 
 ## Before pushing
 
 ```
-node --test 'tests/*.test.mjs'     # 3 s: the ear, the presets, the project files
+node --test 'tests/*.test.mjs'     # 40 s: the ear, MIDI, the English words, the presets, the project files
 node tests/shaders.mjs             # 20 s: every effect, motif, blend, preset is drawn and changes the picture
-node tests/site.mjs [names]        # 1 to 2 min: the page used as a person would, in Chromium
+node tests/site.mjs [names]        # 3 min: the page used as a person would, in Chromium; with a MIDI made of nothing (fake-midi.js, fake-fm1.js, fm1.json)
 ```
 
-Look at what a change to a shader or a preset gives, on a dark face, on the clown (colours, transparent) and moving: the tests only say
+Look at what a change to a shader or a preset gives, on `img/visage.webp` (dark), on `img/clown.webp` (colours, transparent) and moving: the tests only say
 that something is drawn. Playwright comes with the machine: do not install it. No GPU here: the pictures per second mean nothing.

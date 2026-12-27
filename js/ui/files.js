@@ -1,6 +1,7 @@
 // Pictures coming in: chosen, pasted, or dropped: on a layer they take its place, on a scene they go into it, anywhere else they are a new layer.
 import { S, edit, scene, undo } from '../state.js';
 import { h, toast } from './dom.js';
+import { tr } from '../lang.js';
 import { layer, replaced } from '../model.js';
 import { media } from '../core.js';
 import * as fonts from '../fonts.js';
@@ -51,7 +52,7 @@ export function listen() {
   const has = (e) => [...(e.dataTransfer?.types || [])].includes('Files'), light = (el) => { if (el === lit) return; lit?.classList.remove('into'); (lit = el)?.classList.add('into'); }, over = () => { depth = 0; veil.hidden = true; light(null); };
   addEventListener('dragenter', (e) => { if (has(e)) { depth++; veil.hidden = false; e.preventDefault(); } });
   addEventListener('dragleave', () => { if (depth && !--depth) over(); });
-  addEventListener('dragover', (e) => { if (!has(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; const a = aim(e); light(a.at); if (say.textContent !== a.say) say.textContent = a.say; });
+  addEventListener('dragover', (e) => { if (!has(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; const a = aim(e); light(a.at); const s = tr(a.say); if (say.textContent !== s) say.textContent = s; });
   addEventListener('drop', (e) => { if (!has(e)) return; e.preventDefault(); const f = [...e.dataTransfer.files], a = aim(e); over(); document.querySelectorAll('dialog[open]').forEach((d) => d.close()); (a.take && f.every((x) => PICTURE.test(x.type) || NAMED.test(x.name)) ? a.take : takeFiles)(f); });
   addEventListener('paste', (e) => { if (e.target.closest?.('input, textarea')) return; const f = [...(e.clipboardData?.files || [])]; if (f.length) { e.preventDefault(); takeFiles(f); } });
 }

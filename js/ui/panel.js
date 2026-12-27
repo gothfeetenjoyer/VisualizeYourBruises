@@ -1,6 +1,7 @@
 // The panel on the right: the settings of what is selected, and what each of them follows in the sound.
 import { S, edit, emit, fxNow, layerNow, on, scene } from '../state.js';
 import { button, h, icon, iconButton, menu, prompt, segments, select, toast, toggle } from './dom.js';
+import { asIs, tr } from '../lang.js';
 import { COLOUR, FONTS, FORMATS, LAYER_P, MOVE, MOVES, PLACE, REPEAT, REPEATS, WORD, clone, defsOf, effect, uid } from '../model.js';
 import { EFFECTS, defaults } from '../gfx/effects.js';
 import { BLENDS, ZONES } from '../gfx/glsl.js';
@@ -16,6 +17,7 @@ import * as looks from '../mylooks.js';
 import { pickFiles } from './files.js';
 import { lockNow } from './layers.js';
 import { cutNow, setTool } from './stage.js';
+import { knobRow } from './midi.js';
 
 const box = document.getElementById('panel');
 const HEARD = { kick: [30, 300], bass: [30, 160], acid: [200, 3000], voice: [300, 4000], air: [7000, 16000], clap: [1000, 7000], volume: [30, 16000] }; // where each one is on the spectrum
@@ -80,7 +82,7 @@ const inkRow = (l) => { const i = h('input', { type: 'color', value: l.ink, 'ari
 const reachRow = (l) => corde({ def: { k: 'reach', n: 'jusqu’où enlever', min: 0, max: 1, d: .3, u: '%', c: 1 }, get: () => l.reach, set: (v) => { l.reach = v; }, done: () => cutNow(l, true, l.reach) });
 
 function wordTab(l) {
-  const ta = h('textarea.t', { rows: 2, 'aria-label': 'Texte', value: l.text, oninput: () => edit(() => { l.text = ta.value; }, { key: 'text', quiet: true }), onchange: () => edit(() => { l.name = ta.value.split('\n')[0].trim().slice(0, 40) || 'mot'; }, { key: 'text' }) });
+  const ta = h('textarea.t', { rows: 2, 'aria-label': 'Texte', value: l.text, oninput: () => edit(() => { l.text = ta.value; }, { key: 'text', quiet: true }), onchange: () => edit(() => { l.name = ta.value.split('\n')[0].trim().slice(0, 40) || tr('mot'); }, { key: 'text' }) });
   const nx = h('textarea.t', { rows: 2, 'aria-label': 'Mots suivants', placeholder: 'un mot par ligne', value: l.next.join('\n'), oninput: () => edit(() => { l.next = nx.value.split('\n').filter((x) => x.trim()); }, { key: 'next', quiet: true }), onchange: () => render() });
   return [h('label.field', null, h('span', null, 'texte'), ta), select('police', fonts.fontList(), l.font, (v) => edit(() => { l.font = v; }), { fonts: true, extra: [{ text: 'importer une police', icon: 'plus', do: async () => { const [f] = await pickFiles('.ttf,.otf,.woff,.woff2'); if (!f) return; try { const n = await fonts.add(f); edit(() => { l.font = n; }); } catch (e) { toast(e.message); } } }] }),
     settings(l, WORD), colours(l.cols, 1, 5, (v) => { l.cols = v; }, l.id), h('label.field', null, h('span', null, 'mots suivants'), nx), l.next.length > 0 && every(l)];
@@ -94,7 +96,7 @@ export function mini(id, w = 84, hh = 56) { const c = h('canvas', { width: w, he
 
 function layerPanel(l) {
   const tabs = tabsOf(l); if (!tabs.includes(S.tab)) S.tab = tabs[0];
-  return [h('header', null, h('h2', { title: 'Double-clic pour renommer', ondblclick: () => prompt('renommer le calque', l.name, 'renommer', (v) => edit(() => { l.name = v; })) }, l.name), tools(l)), tabs.length > 1 && segments(tabs.map((t) => [t, t]), S.tab, (t) => { S.tab = t; render(); }, { label: 'Réglages' }), h('.scroll', null, layerTab(l, S.tab)),
+  return [h('header', null, h('h2', { title: 'Double-clic pour renommer', ondblclick: () => prompt('renommer le calque', l.name, 'renommer', (v) => edit(() => { l.name = v; })) }, asIs(l.name)), tools(l)), tabs.length > 1 && segments(tabs.map((t) => [t, t]), S.tab, (t) => { S.tab = t; render(); }, { label: 'Réglages' }), h('.scroll', null, layerTab(l, S.tab)),
     h('footer', null, button('remettre à zéro', () => edit(() => { const d = { p: defsOf(l) }; if (S.tab === 'calque') for (const q of PLACE) { l.p[q.k] = q.d; delete l.w[q.k]; } else if (S.tab === 'couleurs') for (const q of COLOUR) { l.p[q.k] = q.d; delete l.w[q.k]; } else if (S.tab === 'mouvement') { l.move = l.repeat = 0; for (const q of [...MOVE, ...REPEAT]) { l.p[q.k] = q.d; delete l.w[q.k]; } } else { const all = defaults(d); for (const q of S.tab === 'mot' ? WORD : MOTIFS[l.motif].p) { l.p[q.k] = all[q.k]; delete l.w[q.k]; } if (l.type === 'motif') Object.assign(l.w, clone(MOTIFS[l.motif].w)); } })), l.fx.length > 0 && button('garder ses effets', () => keepLook(l.name, l.fx), { cls: 'line' }))];
 }
 export const keepLook = (name, fx) => prompt('garder ce look', name, 'garder', async (v) => { await looks.add(v, fx); toast(`« ${v} » est dans tes looks`); });
@@ -107,7 +109,7 @@ function fxPanel(l, f) {
   const some = [select('look', now ? choices : [['?', 'à toi'], ...choices], now ? now[0] : '?', (k) => choices.find((c) => c[0] === k)?.[2]())];
   const mel = corde({ def: { k: 'mel', n: 'mélange', min: 0, max: 1, d: 1, u: '%', c: 1 }, get: () => f.mel, set: (v) => edit(() => { f.mel = v; }, { key: f.id + 'mel', quiet: true }) });
   return [h('header', null, h('h2', null, d.name)), h('.scroll', null, d.warn && h('p.note', null, d.warn), some, board(f, strings), settings(f, d.p.filter((q) => q.t === 'pick')), settings(f, d.p.filter((q) => q.t !== 'pick')), select('agit', list(ZONES), f.zone, (v) => edit(() => { f.zone = v; }, { quiet: true })), mel),
-    h('footer', null, button('remettre à zéro', () => put(['', {}])), button('garder ce look', () => keepLook(d.name, [f]), { cls: 'line' }))];
+    h('footer', null, button('remettre à zéro', () => put(['', {}])), button('garder ce look', () => keepLook(tr(d.name), [f]), { cls: 'line' }))];
 }
 
 /* ---------- what a setting follows ---------- */
@@ -130,7 +132,7 @@ function wirePanel(o, d) {
   return [h('header.wh', null, iconButton('back', 'Revenir aux réglages', closeWire), h('h2', null, `${d.n} suit ${src.say}`)),
     h('.scroll', null, spec, segments(Object.entries(SRC).map(([k, v]) => [k, v.name]), w.src, (k) => put(() => { const n = wire(k, w.to, { gain: w.gain }); Object.keys(w).forEach((x) => delete w[x]); Object.assign(w, n); }, true), { cols: 3, label: 'Ce qu’il suit' }),
       !src.only && segments([['hit', 'à chaque coup'], ['flow', 'en continu']], w.mode, (m) => put(() => { w.mode = m; if (m === 'flow' && w.up < 20) w.up = 30; if (m === 'hit' && w.up > 20 && w.src !== 'chance') w.up = 6; }, true), { label: 'Comment' }),
-      w.src === 'slow' ? select('un aller-retour en', [[.25, 'un temps'], [.5, '2 temps'], [1, 'une mesure'], [2, '2 mesures'], [4, '4 mesures'], [8, '8 mesures'], [16, '16 mesures'], [32, '32 mesures']], w.bars, (v) => put(() => { w.bars = v; })) : w.src === 'mouse' ? select('la souris', [['x', 'de gauche à droite'], ['y', 'de bas en haut']], w.axis || 'x', (v) => put(() => { w.axis = v; })) : (hits || ['beat', 'chance'].includes(w.src)) && select('quand', counts, w.every, (v) => put(() => { w.every = v; })),
+      w.src === 'slow' ? select('un aller-retour en', [[.25, 'un temps'], [.5, '2 temps'], [1, 'une mesure'], [2, '2 mesures'], [4, '4 mesures'], [8, '8 mesures'], [16, '16 mesures'], [32, '32 mesures']], w.bars, (v) => put(() => { w.bars = v; })) : w.src === 'mouse' ? select('la souris', [['x', 'de gauche à droite'], ['y', 'de bas en haut']], w.axis || 'x', (v) => put(() => { w.axis = v; })) : w.src === 'cc' ? knobRow(w, (m) => put(() => { w.ch = m.ch; w.n = m.n; }, true)) : (hits || ['beat', 'chance'].includes(w.src)) && select('quand', counts, w.every, (v) => put(() => { w.every = v; })),
       two(base, to), !src.only && w.src !== 'chance' && two(num('gain', 'force', 0, 2, 1, '%'), num('gate', 'seuil', 0, .95, .1, '%')), !src.only && two(num('up', 'montée', 1, 2000, 6, 'ms', 3), w.src !== 'chance' || !hits ? num('down', 'retombée', 10, 8000, 220, 'ms', 3) : null), trace),
     h('footer', null, button('débrancher', () => { edit(() => { delete o.w[d.k]; S.wire = null; }); emit('wire'); }), button('c’est bon', closeWire, { cls: 'line' }))];
 }
@@ -140,7 +142,7 @@ export function closeWire() { if (!S.wire) return false; S.wire = null; render()
 export function render() {
   if (!S.project) return; const l = layerNow(), f = fxNow(), o = f || l, at = box.querySelector('.scroll')?.scrollTop || 0, was = box.dataset.for, now = `${S.layer}${S.fx}${S.tab}${S.wire?.k}`;
   strings = []; heard = null; let body;
-  if (!l) body = [h('header', null, h('h2', null, scene().name)), h('p.note', null, 'Choisis un calque à gauche, ou pose une image n’importe où sur la page.'), select('format', Object.keys(FORMATS).map((k) => [k, k]), S.project.format, (v) => edit((p) => { p.format = v; }))];
+  if (!l) body = [h('header', null, h('h2', null, asIs(scene().name))), h('p.note', null, 'Choisis un calque à gauche, ou pose une image n’importe où sur la page.'), select('format', Object.keys(FORMATS).map((k) => [k, k]), S.project.format, (v) => edit((p) => { p.format = v; }))];
   else { const d = S.wire && o.id === S.wire.id && defsNow().find((x) => x.k === S.wire.k); if (d && o.w[d.k]) body = wirePanel(o, d); else { S.wire = null; body = f ? fxPanel(l, f) : layerPanel(l); } }
   box.replaceChildren(...body.filter(Boolean)); box.dataset.for = now; const s = box.querySelector('.scroll'); if (s && was === now) s.scrollTop = at;
 }

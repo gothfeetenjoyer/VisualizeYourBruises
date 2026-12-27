@@ -3,7 +3,7 @@ import * as store from './store.js';
 import { uid } from './model.js';
 
 const MAX = 2048;
-export const BUILT_IN = 'ex:'; // pictures that come with the site: ex:clown is img/clown.webp
+export const BUILT_IN = 'ex:'; // a picture that comes with the site: ex:main is img/main.webp. The others in img/ are no longer proposed: projects made with them still need them
 
 const canvasOf = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(w)), height: Math.max(1, Math.round(h)) });
 export const CAN_READ = /^(image|video)\//;

@@ -1,6 +1,7 @@
 // The picture in the middle: the frame around the selected layer, moved, stretched and turned by hand; drawing, erasing, cropping.
 import { S, edit, emit, layerNow, on, scene, select } from '../state.js';
 import { button, h, icon, iconButton, menu, segments, toast } from './dom.js';
+import { tr } from '../lang.js';
 import { FORMATS, clone } from '../model.js';
 import { aspect, canvas, engine, media } from '../core.js';
 import { canvasOf, cutOut } from '../media.js';
@@ -152,4 +153,4 @@ const fmt = button('16:9', () => menu(fmt, Object.keys(FORMATS).map((k) => ({ te
 under.append(fmt, qual, gridB, h('span.gap'), hide); gridB.classList.toggle('on', !grid.hidden);
 export function bareNow(on = !document.body.classList.contains('bare')) { document.body.classList.toggle('bare', on); place(); if (on) toast('Tab pour tout remettre', { time: 2500 }); }
 let said = '';
-export function tickStage() { const s = `qualité ${quality.value === 'auto' ? 'auto' : NAMES.find((n) => n[0] === quality.value)?.[1] || quality.value}, ${Math.round(quality.fps)} i/s`; if (s !== said) { said = s; qual.lastChild.textContent = s; } if (fmt.lastChild.textContent !== S.project.format) fmt.lastChild.textContent = S.project.format; }
+export function tickStage() { const s = `qualité ${quality.value === 'auto' ? 'auto' : NAMES.find((n) => n[0] === quality.value)?.[1] || quality.value}, ${Math.round(quality.fps)} i/s`; if (s !== said) { said = s; qual.lastChild.textContent = tr(s); } if (fmt.lastChild.textContent !== S.project.format) fmt.lastChild.textContent = S.project.format; }

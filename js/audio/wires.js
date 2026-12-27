@@ -18,11 +18,12 @@ export const SRC = {
   chance: { name: 'hasard', say: 'le hasard', down: 200, up: 90 },
   slow: { name: 'onde lente', say: 'une onde lente', down: 0, flow: true, only: true },
   mouse: { name: 'souris', say: 'la souris', down: 200, flow: true, only: true },
+  cc: { name: 'bouton MIDI', say: 'un bouton MIDI', down: 200, flow: true, only: true }, // ch, n: which one of the controller; learned when it is turned
 };
 export const wire = (src, to, more = {}) => ({ src, mode: SRC[src].flow ? 'flow' : 'hit', to, gain: 1, gate: src === 'drop' ? 0 : .1, up: SRC[src].up ?? (SRC[src].flow ? 30 : 6), down: SRC[src].down, every: 1, bars: 1, ...more });
 
 export class Wires {
-  constructor() { this.mem = new Map(); this.depth = 1; this.mouse = [.5, .5]; this.sig = { t: 0, dt: 0, hits: [], lv: [0, 0, 0, 0, 0, 0], beat: 0, kick: 0 }; this.n = 0; }
+  constructor() { this.mem = new Map(); this.depth = 1; this.mouse = [.5, .5]; this.knobs = new Map(); this.sig = { t: 0, dt: 0, hits: [], lv: [0, 0, 0, 0, 0, 0], beat: 0, kick: 0 }; this.n = 0; }
   // once a picture, with what the listener heard
   begin(sig) {
     const last = this.sig.beat; this.sig = sig; this.n++;
@@ -36,6 +37,7 @@ export class Wires {
     const def = SRC[w.src]; if (!def) return 0;
     if (w.src === 'slow') return m.e = .5 - .5 * Math.cos(2 * Math.PI * sig.beat / (4 * (w.bars || 1)));
     if (w.src === 'mouse') { const v = this.mouse[w.axis === 'y' ? 1 : 0]; return m.e += (v - m.e) * (1 - Math.exp(-sig.dt * 12)); }
+    if (w.src === 'cc') { const v = this.knobs.get(`${w.ch}:${w.n}`); return v === undefined ? m.e : (m.e += (v - m.e) * (1 - Math.exp(-sig.dt * 40))); } // it rests until the knob is touched
     if (w.mode === 'flow') {
       let v;
       if (w.src === 'beat') v = .5 + .5 * Math.cos(2 * Math.PI * sig.beat / (w.every || 1));

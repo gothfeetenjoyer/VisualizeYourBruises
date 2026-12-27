@@ -1,7 +1,9 @@
 // The small things every part of the interface is made of: elements, icons, menus, dialogs, short messages.
+import { asIs, lang, tr } from '../lang.js';
 export const $ = (s, el = document) => el.querySelector(s);
 
-// h('button#go.big', { onclick, 'aria-label': 'x' }, 'text', child)
+// h('button#go.big', { onclick, 'aria-label': 'x' }, 'text', child). The texts are said in the language of the page, those in asIs() are left alone
+const TOLD = ['title', 'aria-label', 'placeholder'];
 export function h(tag, props, ...kids) {
   const [head, ...cls] = tag.split('.'), [name, id] = head.split('#');
   const el = document.createElement(name || 'div');
@@ -13,9 +15,9 @@ export function h(tag, props, ...kids) {
     else if (k === 'class') el.classList.add(...v.split(' ').filter(Boolean));
     else if (k === 'style') for (const [p, x] of Object.entries(v)) p.startsWith('--') ? el.style.setProperty(p, x) : (el.style[p] = x);
     else if (k === 'value' || k === 'checked' || k === 'hidden' || k === 'disabled' || k === 'tabIndex') el[k] = v;
-    else el.setAttribute(k, v === true ? '' : v);
+    else el.setAttribute(k, v === true ? '' : v instanceof Text ? v.data : TOLD.includes(k) ? tr(v) : v);
   }
-  el.append(...kids.flat(Infinity).filter((x) => x !== null && x !== undefined && x !== false && x !== ''));
+  el.append(...kids.flat(Infinity).filter((x) => x !== null && x !== undefined && x !== false && x !== '').map((x) => tr(x)));
   return el;
 }
 
@@ -23,7 +25,7 @@ const PATHS = {
   plus: 'M9 3v12M3 9h12', x: 'M4 4l10 10M14 4L4 14', down: 'M5 7l4 4 4-4', back: 'M11 4L6 9l5 5', check: 'M3.5 9.5l3.5 3.5 7.500-8',
   eye: 'M1.5 9S4 4.500 9 4.500 16.500 9 16.500 9 14 13.500 9 13.500 1.500 9 1.500 9zM9 7a2 2 0 1 0 0 4 2 2 0 0 0 0-4', noeye: 'M1.5 9S4 4.500 9 4.500 16.500 9 16.500 9 14 13.500 9 13.500 1.500 9 1.500 9zM3 15L15 3',
   undo: 'M7 4L3 8l4 4M3 8h7.500a4 4 0 0 1 0 8H8', redo: 'M11 4l4 4-4 4M15 8H7.500a4 4 0 0 0 0 8H10', play: 'M5 3.500v11l9.500-5.500z', pause: 'M5 3.500h2.500v11H5zM10.500 3.500H13v11h-2.500z',
-  rec: 'M9 4.500a4.500 4.500 0 1 0 0 9 4.500 4.500 0 0 0 0-9', stop: 'M4.500 4.500h9v9h-9z', usb: 'M9 16V3M6.500 5.500L9 3l2.500 2.500M9 12l-3.500-2V7.500M9 10l3.500-2V6', keys: 'M2 5h14v8.500H2zM4.500 8h.01M7.500 8h.01M10.500 8h.01M13.500 8h.01M5.500 11h7',
+  rec: 'M9 4.500a4.500 4.500 0 1 0 0 9 4.500 4.500 0 0 0 0-9', stop: 'M4.500 4.500h9v9h-9z', usb: 'M9 16V3M6.500 5.500L9 3l2.500 2.500M9 12l-3.500-2V7.500M9 10l3.500-2V6', mic: 'M9 2.500a2 2 0 0 1 2 2v4a2 2 0 0 1-4 0v-4a2 2 0 0 1 2-2M4.500 8.500a4.500 4.500 0 0 0 9 0M9 13v2.500M6.500 15.500h5', keys: 'M2 5h14v8.500H2zM4.500 8h.01M7.500 8h.01M10.500 8h.01M13.500 8h.01M5.500 11h7',
   erase: 'M3 12l7.500-7.500 4 4L8.500 14.500H5.500zM7 8l4 4', crop: 'M5 2v11h11M2 5h11v11', fit: 'M3 6V3h3M12 3h3v3M15 12v3h-3M6 15H3v-3', mirror: 'M9 2.500v13M7 5L2.500 13.500H7zM11 5l4.500 8.500H11z', drop: 'M9 2.500S4.500 7.500 4.500 11a4.500 4.500 0 0 0 9 0C13.500 7.500 9 2.500 9 2.500z',
   image: 'M2.500 3.500h13v11h-13zM3 13l4-4 3.500 3.500 2-1.500 3 2.500', film: 'M2.500 4h13v10h-13zM6 4v10M12 4v10M2.500 7.500H6M2.500 10.500H6M12 7.500h3.500M12 10.500h3.500', camera: 'M2 5.500h9v7H2zM11 8l5-2.500v7L11 10', word: 'M3.500 5V3.500h11V5M9 3.500v11M7 14.500h4', pen: 'M3 15l1-4 8-8 3 3-8 8zM10.500 4.500l3 3',
   wave: 'M2 9q1.750-7 3.500 0t3.500 0 3.500 0 3.500 0', tab: 'M2 5.500h14v9H2zM2 5.500v-2.500h6v2.500', screen: 'M2 3.500h14v9H2zM6.500 15.500h5M9 12.500v3', loop: 'M4 11V8.500a3 3 0 0 1 3-3h7M11.500 3L14 5.500 11.500 8M14 7v2.500a3 3 0 0 1-3 3H4M6.500 15L4 12.500 6.500 10', folder: 'M2.500 14.500v-11h4.500l1.500 2h7v9z',
@@ -84,8 +86,8 @@ export function menu(anchor, items, { width, onclose } = {}) {
 // a setting that is one choice in a list
 export function select(name, options, value, onpick, { fonts, extra } = {}) {
   const say = h('span.v', null, options.find(([k]) => k === value)?.[1] ?? value);
-  const b = h('button.sel', { type: 'button', 'aria-haspopup': 'menu', 'aria-label': `${name} : ${say.textContent}` }, h('span.n', null, name), say, icon('down', 14));
-  b.onclick = () => (b.getAttribute('aria-expanded') === 'true' ? closeMenu() : menu(b, [...options.map(([k, text, hint]) => ({ text, hint, on: k === value, font: fonts ? k : null, do: () => { value = k; say.textContent = text; onpick(k); } })), ...(extra ? ['-', ...extra] : [])], { width: Math.max(180, b.offsetWidth) }));
+  const b = h('button.sel', { type: 'button', 'aria-haspopup': 'menu', 'aria-label': asIs(`${tr(name)} : ${say.textContent}`) }, h('span.n', null, name), say, icon('down', 14));
+  b.onclick = () => (b.getAttribute('aria-expanded') === 'true' ? closeMenu() : menu(b, [...options.map(([k, text, hint]) => ({ text, hint, on: k === value, font: fonts ? k : null, do: () => { value = k; say.textContent = tr(text); onpick(k); } })), ...(extra ? ['-', ...extra] : [])], { width: Math.max(180, b.offsetWidth) }));
   return b;
 }
 
@@ -110,9 +112,10 @@ export function toast(text, { act, name, time = 4200, cls = '' } = {}) {
   while (box.children.length > 2) box.firstChild.remove(); box.append(el); setTimeout(gone, time);
 }
 
-// numbers as they are read: 1,2 s   64 %   −4°
+// numbers as they are read: 1,2 s   64 %   −4°, or 1.2 s   64%
+const POINT = lang === 'en' ? '.' : ',', CENT = lang === 'en' ? '%' : ' %';
 export const say = (v, u) => {
-  const c = (x, n) => (Object.is(+x.toFixed(n), -0) ? 0 : x).toFixed(n).replace('.', ',').replace('-', '−');
-  if (u === '%') return c(v * 100, 0) + ' %'; if (u === 'px') return c(v, Math.abs(v) < 10 && v % 1 ? 1 : 0) + ' px'; if (u === '°') return c(v, 0) + '°'; if (u === '°360') return c(v * 360, 0) + '°'; if (u === 's') return c(v, v < 1 ? 2 : 1) + ' s'; if (u === 'x') return c(v, 2); if (u === 'x3') return c(v, 3); if (u === 'ms') return v < 1000 ? c(v, 0) + ' ms' : c(v / 1000, 1) + ' s'; return c(v, 0);
+  const c = (x, n) => (Object.is(+x.toFixed(n), -0) ? 0 : x).toFixed(n).replace('.', POINT).replace('-', '−');
+  if (u === '%') return c(v * 100, 0) + CENT; if (u === 'px') return c(v, Math.abs(v) < 10 && v % 1 ? 1 : 0) + ' px'; if (u === '°') return c(v, 0) + '°'; if (u === '°360') return c(v * 360, 0) + '°'; if (u === 's') return c(v, v < 1 ? 2 : 1) + ' s'; if (u === 'x') return c(v, 2); if (u === 'x3') return c(v, 3); if (u === 'ms') return v < 1000 ? c(v, 0) + ' ms' : c(v / 1000, 1) + ' s'; return c(v, 0);
 };
 export const read = (s, u) => { const v = parseFloat(String(s).replace(',', '.').replace('−', '-')); return Number.isFinite(v) ? (u === '%' ? v / 100 : u === '°360' ? v / 360 : v) : null; };

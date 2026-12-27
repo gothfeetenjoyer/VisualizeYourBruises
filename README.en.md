@@ -1,0 +1,47 @@
+# Visualize Your Bruises
+
+*[Lire en français](README.md)*
+
+Your pictures move to your sound, live. A free and open source workshop, in the browser. Nothing to install, no account: your pictures stay on your computer.
+
+**Open the workshop: https://gothfeetenjoyer.github.io/VisualizeYourBruises/en/**
+
+![The workshop: a picture made of dots in the middle, its layers and effects on the left, its settings on the right, the sound and the scenes below](docs/atelier.webp)
+
+## What it does
+
+- **Any picture**: drop a photo, a drawing, a GIF or a video on the page, paste it, or film with the camera. Remove the background, erase, crop, draw, write words.
+- **A look in one click**: 37 presets, shown on your own picture before you choose. Then 42 effects to stack, 12 motifs without any picture, 11 blends.
+- **Everything follows the sound**: kick, bass, acid, hats, clap, voices, drop, or a band you draw. Each effect says which sound it follows; touch that name to pick another.
+- **Scenes**: by hand with the keys 1 to 9, by themselves every few bars, or on the drop.
+- **On stage and out**: full screen, a separate window for a projector, a film with the sound, a picture in 4K, a project in a file.
+
+## Choosing the sound
+
+The menu at the bottom left says what the page listens to: an FM-1 over USB, a microphone or any audio input, MIDI, another tab, an audio file, or a demo.
+
+**One at a time.** Choosing a sound really closes the one before: the microphone is cut as soon as you take MIDI, and MIDI is given back to other pages as soon as you take another sound. Until you choose MIDI, the page does not touch it.
+
+With **MIDI** no sound is needed. An M-VAVE FM-1 running [TAWA](https://github.com/gothfeetenjoyer/tawa-for-the-fm-1) is followed directly. With any other machine or software, the page follows its notes and its clock; if it guesses wrong, open the sound menu, "set up MIDI", "learn", then play the note.
+
+A **MIDI controller** can drive the picture with any sound: sound menu, "MIDI controller", switch it on, "learn", then touch the knob or the button. A knob can also pull any setting.
+
+Chrome and Edge know MIDI, Firefox too on a computer. Safari does not.
+
+## How well it listens
+
+A small neural network, running in your browser, tells the kick from the bass, the acid, the hats and the clap. It learned mostly on the hardtek of TAWA, so it is at its best there: the tables, measured again after every training, are in the [French README](README.md#lécoute-mesurée). On other styles the kick holds nearly everywhere; the long bass of rap and the snare of rock are followed poorly, so make your effects follow the kick, the volume or a band you draw.
+
+## Flashes
+
+"Soft flashes" is on to begin with: it keeps flashes under three a second. Some flickering pictures can trigger epileptic seizures: warn your audience.
+
+## A problem, an idea
+
+Say it here, in French or in English: https://github.com/gothfeetenjoyer/VisualizeYourBruises/issues
+
+## For developers
+
+Plain JavaScript, no build step: `node tests/serve.mjs 8080`, then http://localhost:8080/. `CLAUDE.md` says how it is laid out and how to run the tests.
+
+Code and example pictures under the MIT licence (`LICENSE`). The fonts have their own free licences, in `fonts/licences`.

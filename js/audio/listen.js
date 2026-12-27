@@ -1,10 +1,13 @@
-// Where the sound comes from. Never MIDI: the FM-1's MIDI port stays with "mes sets", this page only opens its USB audio.
+// Where the sound comes from: one source at a time. Choosing one closes the others for good: the microphone is let go when it is not the one chosen, and
+// the MIDI ports are only opened for MIDI and given back at once ("mes sets" needs the FM-1's).
 import { DEMO_BPM, demo, mime, mimeLevels, mimeSpectrum } from './demo.js';
 import { LEVELS, SPECTRUM } from './ear.js';
 import { lag, measurable } from './lag.js';
+import { allowed, canMidi } from './midi.js';
+import { FM1, Played } from './played.js';
 
 const RAW = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
-const FM1 = /TAWA|FM-?1\b|LILY|ALL ?NIGHTER|M-?VAVE/i, USB = /USB|audio codec|line|interface/i;
+const USB = /USB|audio codec|line|interface/i, MIC = ['usb', 'mic']; // the two that listen to an audio input
 const KEEP = 'vyb-son', SENS = 'vyb-oreille';
 export const LATE = .045; // an input heard later than this, in seconds, is taken again
 const HEARD = ['kick', 'bass', 'acid', 'air', 'clap', 'voice']; // what the page draws of the sound, one line each
@@ -12,15 +15,18 @@ const now = () => performance.now() / 1000;
 
 export const SOURCES = {
   mime: { name: 'démo muette', help: 'pour voir bouger sans rien brancher' },
-  usb: { name: 'FM-1 en USB', help: 'l’entrée audio de l’appareil branché' },
+  usb: { name: 'FM-1 en USB', help: 'le son de l’appareil branché' },
+  mic: { name: 'micro ou entrée audio', help: 'un micro, une carte son, une table de mixage' },
+  midi: { name: 'MIDI', help: 'sans le son : ce que joue le FM-1, ou les notes d’une autre machine' },
   tab: { name: 'un onglet', help: 'le son d’une autre page' },
   file: { name: 'un morceau', help: 'un fichier audio à toi' },
   demo: { name: 'démo hardtek', help: 'une boucle fabriquée ici, avec le son' },
 };
 
 export class Listener extends EventTarget {
+  // control(m): a knob or a button of a MIDI controller; true when the page uses it
   constructor() {
-    super(); this.src = 'mime'; this.label = SOURCES.mime.name; this.devices = []; this.device = ''; this.error = ''; this.monitor = false; this.busy = false;
+    super(); this.control = () => false; this.played = new Played(() => this.say(), (m) => this.control(m)); this.src = 'mime'; this.label = SOURCES.mime.name; this.devices = []; this.device = ''; this.error = ''; this.monitor = false; this.busy = false;
     this.lv = new Float32Array(LEVELS.length); this.spectrum = new Float32Array(SPECTRUM); this.queue = []; this.bpm = DEMO_BPM; this.sure = 1; this.beat0 = 0; this.at0 = 0; this.tap = null; this.taps = [];
     this.last = 0; this.mimeT = now(); this.offset = 0; this.shift = 0; this.alive = true; this.band = [400, 900]; this.late = null; this.stopSrc = () => {};
     this.trail = Object.fromEntries(HEARD.map((k) => [k, new Float32Array(180)])); this.trailAt = 0; this.pulse = { kick: 0, clap: 0, drop: 0 };
@@ -43,48 +49,73 @@ export class Listener extends EventTarget {
     return this.ac;
   }
   // the page may not make or hear a sound before it is touched
-  get asleep() { return !!this.ac && this.src !== 'mime' && this.ac.state !== 'running'; }
+  get asleep() { return !!this.ac && this.sounds && this.ac.state !== 'running'; }
+  get sounds() { return this.src !== 'mime' && this.src !== 'midi'; }
   wake() { if (this.asleep) this.ac.resume(); }
 
   plug(node, src, label, stop) {
-    this.stopSrc(); this.late = this.tape = null; this.wire(node); this.src = src; this.label = label; this.error = '';
+    if (src !== this.src) this.played.stop(); this.stopSrc(); this.late = this.tape = null; this.wire(node); this.src = src; this.label = label; this.error = '';
     this.out.gain.value = src === 'file' || src === 'demo' ? this.volume ?? .8 : this.monitor ? 1 : 0;
     this.stopSrc = () => { clearTimeout(this.check); stop(); this.node.disconnect(); this.node = null; this.stopSrc = () => {}; };
     this.ear.port.postMessage({ reset: true, band: this.band }); this.ear.port.postMessage({ band: this.band });
-    this.queue = []; this.lv.fill(0); this.sure = 0; this.tap = null; this.at0 = this.beat0 = 0; this.alive = false;
-    localStorage.setItem(KEEP, JSON.stringify({ src: src === 'usb' ? 'usb' : 'mime', device: src === 'usb' ? this.device : this.kept().device })); this.say();
+    this.blank(); this.keep(src, src === 'usb' ? { device: this.device } : src === 'mic' ? { mic: this.device } : {}); this.say();
   }
+  blank() { this.queue = []; this.lv.fill(0); this.sure = 0; this.ref = null; this.bpmHeard = 0; this.tap = null; this.at0 = this.beat0 = 0; this.alive = false; }
+  // what is opened again by itself the next time: an input or MIDI, not a tab nor a file
+  keep(src, more = {}) { localStorage.setItem(KEEP, JSON.stringify({ ...this.kept(), ...more, src: MIC.includes(src) || src === 'midi' ? src : 'mime' })); }
   wire(node) { for (const o of [this.ear, this.out, this.tape]) if (o) node.connect(o); this.node = node; }
   kept() { try { return JSON.parse(localStorage.getItem(KEEP)) || {}; } catch { return {}; } }
 
   async open(src, arg) {
-    if (this.busy) return false; this.busy = true; this.error = '';
-    try { if (src === 'mime') this.close(); else { await this.context(); await this['open_' + src](arg); } return true; }
-    catch (e) { this.error = this.why(src, e); console.warn('son', src, e); this.say(); return false; }
-    finally { this.busy = false; }
+    // the browser may be asking about MIDI for as long as nobody answers: another choice takes its place
+    if (this.busy === 'midi') { this.played.stop(); await this.opening; } if (this.busy) return false; this.busy = src; this.error = ''; let done; this.opening = new Promise((r) => { done = r; });
+    try { if (src === 'mime') this.close(); else { if (src !== 'midi') await this.context(); await this['open_' + src](arg); } return true; }
+    catch (e) { if (e.name === 'AbortError' && src === 'midi') return false; this.error = this.why(src, e); console.warn('son', src, e); this.say(); return false; }
+    finally { this.busy = false; done(); }
   }
-  close() { this.stopSrc(); this.src = 'mime'; this.label = SOURCES.mime.name; this.bpm = DEMO_BPM; this.sure = 1; this.tap = null; this.queue = []; this.mimeT = now(); this.error = ''; localStorage.setItem(KEEP, JSON.stringify({ ...this.kept(), src: 'mime' })); this.say(); }
+  // nothing is listened to any more
+  silence(src) { this.stopSrc(); this.src = src; this.label = SOURCES[src].name; this.tap = null; this.queue = []; this.late = null; this.error = ''; this.ac?.suspend(); this.keep(src); }
+  close() { this.played.stop(); this.silence('mime'); this.bpm = DEMO_BPM; this.sure = 1; this.mimeT = now(); this.say(); }
   why(src, e) {
+    if (src === 'midi') return !canMidi() ? 'Ce navigateur ne connaît pas le MIDI. Chrome, Edge et Firefox le font.' : ['NotAllowedError', 'SecurityError'].includes(e.name) ? 'Le navigateur bloque le MIDI. Autorise-le pour cette page (le petit cadenas à côté de l’adresse), puis réessaie.' : 'Le MIDI ne s’ouvre pas. Ferme les autres programmes qui s’en servent, puis réessaie.';
+    if (src === 'mic') return e.name === 'NotAllowedError' ? 'Le navigateur bloque l’entrée audio. Autorise le micro pour cette page (le petit cadenas à côté de l’adresse), puis réessaie.' : 'Je ne trouve ni micro ni entrée audio. Branches-en un, puis réessaie.';
     if (src === 'usb') return e.name === 'NotAllowedError' ? 'Le navigateur bloque l’entrée audio. Autorise le micro pour cette page (le petit cadenas à côté de l’adresse), puis réessaie.' : 'Je ne trouve pas d’entrée audio. Branche le FM-1 en USB, allume-le, puis réessaie.';
     if (src === 'tab') return e.name === 'NoAudio' ? 'Cet onglet est partagé sans son. Recommence et coche « Partager aussi l’audio de l’onglet ».' : e.name === 'NotAllowedError' ? '' : 'Ce navigateur ne sait pas écouter un onglet. Chrome ou Edge sur ordinateur le font.';
     return 'Ce son ne s’ouvre pas : ' + (e.message || e.name || e);
   }
 
   // the FM-1's USB audio by its name; else what was chosen last time; else anything that calls itself USB
-  async open_usb(id) {
+  open_usb(id) {
+    return this.input('usb', id, this.kept().device, (list, label, asked, cur) => list.find((d) => FM1.test(d.label)) || (FM1.test(label) || asked === cur ? null : list.find((d) => USB.test(d.label) && d.deviceId !== 'default')));
+  }
+  // any other input: what was chosen last time, else the computer's own choice, unless that one is the FM-1
+  open_mic(id) { return this.input('mic', id, this.kept().mic, (list, label) => (FM1.test(label) ? list.find((d) => !FM1.test(d.label) && d.deviceId !== 'default') : null)); }
+  // id: the one chosen by hand; last: the one of last time; better(): the one to take instead of what the browser gave
+  async input(src, id, last, better) {
     const md = navigator.mediaDevices; if (!md?.getUserMedia) throw new Error('no input');
     const ask = (d) => md.getUserMedia({ audio: { ...RAW, channelCount: { ideal: 2 }, ...(d ? { deviceId: { exact: d } } : {}) } });
-    let st = null; const want = id || this.kept().device;
+    let st = null; const want = id || last;
     if (want) st = await ask(want).catch(() => null);
     st ??= await ask();
-    this.devices = (await md.enumerateDevices()).filter((d) => d.kind === 'audioinput' && d.deviceId !== 'communications');
-    const cur = st.getAudioTracks()[0].getSettings().deviceId, best = id ? null : this.devices.find((d) => FM1.test(d.label)) || (FM1.test(st.getAudioTracks()[0].label) || want === cur ? null : this.devices.find((d) => USB.test(d.label) && d.deviceId !== 'default'));
-    if (best && best.deviceId !== cur && !(want === cur && !FM1.test(best.label))) { const s2 = await ask(best.deviceId).catch(() => null); if (s2) { st.getTracks().forEach((t) => t.stop()); st = s2; } }
+    this.devices = await this.inputs();
+    const cur = st.getAudioTracks()[0].getSettings().deviceId, best = id ? null : better(this.devices, st.getAudioTracks()[0].label, want, cur);
+    if (best && best.deviceId !== cur && !(want === cur && !FM1.test(best.label) && src === 'usb')) { const s2 = await ask(best.deviceId).catch(() => null); if (s2) { st.getTracks().forEach((t) => t.stop()); st = s2; } }
     const track = st.getAudioTracks()[0]; this.device = track.getSettings().deviceId || '';
     const label = (track.label || 'entrée audio').replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)/i, '').replace(/^(Microphone|Micro|Line|Ligne)\s*\((.+)\)$/i, '$2');
-    track.onended = () => { if (this.src === 'usb') { this.lost = true; this.error = 'L’entrée audio s’est débranchée. Je la reprends dès qu’elle revient.'; this.say(); } };
-    this.lost = false; this.plug(this.ac.createMediaStreamSource(st), 'usb', label, () => st.getTracks().forEach((t) => { t.onended = null; t.stop(); })); this.watch(st);
+    track.onended = () => { if (this.src === src) { this.lost = true; this.error = 'L’entrée audio s’est débranchée. Je la reprends dès qu’elle revient.'; this.say(); } };
+    this.lost = false; this.plug(this.ac.createMediaStreamSource(st), src, label, () => st.getTracks().forEach((t) => { t.onended = null; t.stop(); })); this.watch(st);
     this.isFm1 = FM1.test(track.label);
+  }
+  async inputs() { return (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput' && d.deviceId !== 'communications'); }
+  // what is played, told by MIDI: no sound at all is listened to
+  async open_midi() {
+    if (!canMidi()) throw new Error('no midi'); await this.played.start(true); this.silence('midi'); this.blank(); this.sure = 0; this.say();
+  }
+  // a controller beside another source: only its knobs and buttons
+  async setController(on) { if (!on) { if (this.src !== 'midi') this.played.stop(); this.say(); return true; } if (this.played.open) return true; if (!canMidi()) throw new Error(this.why('midi', {})); try { await this.played.start(false); } catch (e) { if (e.name === 'AbortError') return false; throw new Error(this.why('midi', e)); } this.say(); return true; }
+  get midiSays() {
+    const { played: P } = this; if (this.src !== 'midi') return ''; const n = P.names;
+    return P.refused ? 'Pour suivre le FM-1, le navigateur doit autoriser le contrôle complet du MIDI. Touche le petit cadenas à côté de l’adresse, puis reprends MIDI.' : P.mute && /TAWA/i.test(P.out.name) ? 'Le FM-1 ne répond pas. Un autre programme tient peut-être son MIDI : ferme-le, puis reprends MIDI.' : n.length ? '' : 'Aucun appareil MIDI. Branche-le : je le prends dès qu’il arrive.';
   }
   // the delay of the input, a few seconds after it is plugged then every minute. Too long, the input is taken again, which empties the
   // browser's queue; twice for nothing, the delay is the computer's own and is only told
@@ -97,13 +128,13 @@ export class Listener extends EventTarget {
     }, wait * 1000);
   }
   async plugged() {
-    if (this.src === 'usb' && this.lost) { const l = await navigator.mediaDevices.enumerateDevices(); if (l.some((d) => d.kind === 'audioinput' && (d.deviceId === this.device || FM1.test(d.label)))) this.open('usb', this.device); }
-    else if (this.src === 'usb') { this.devices = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput' && d.deviceId !== 'communications'); this.say(); }
+    if (!MIC.includes(this.src)) return; const l = await this.inputs();
+    if (!this.lost) { this.devices = l; this.say(); } else if (l.some((d) => d.deviceId === this.device || (this.src === 'usb' && FM1.test(d.label)))) this.open(this.src, this.device);
   }
   // opened again by itself when the page comes back, if the browser already said yes
   async again() {
-    if (this.kept().src !== 'usb') return;
-    const p = await navigator.permissions?.query({ name: 'microphone' }).catch(() => null); if (p?.state === 'granted') await this.open('usb');
+    const { src } = this.kept(); if (src === 'midi') { if (await allowed(true) || await allowed()) await this.open(src); return; } if (!MIC.includes(src)) return;
+    const p = await navigator.permissions?.query({ name: 'microphone' }).catch(() => null); if (p?.state === 'granted') await this.open(src);
   }
   async open_tab() {
     const st = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: { ...RAW, suppressLocalAudioPlayback: false }, systemAudio: 'include', selfBrowserSurface: 'exclude' });
@@ -121,20 +152,20 @@ export class Listener extends EventTarget {
     const n = this.ac.createBufferSource(); n.buffer = b; n.loop = true; n.start(); this.plug(n, 'demo', SOURCES.demo.name, () => n.stop());
   }
   // the input played by this page too: whoever watches the shared tab hears it
-  setMonitor(on) { this.monitor = on; if (this.out && (this.src === 'usb' || this.src === 'tab')) this.out.gain.setTargetAtTime(on ? 1 : 0, this.ac.currentTime, .02); this.say(); }
+  setMonitor(on) { this.monitor = on; if (this.out && (MIC.includes(this.src) || this.src === 'tab')) this.out.gain.setTargetAtTime(on ? 1 : 0, this.ac.currentTime, .02); this.say(); }
   setVolume(v) { this.volume = v; if (this.out && (this.src === 'file' || this.src === 'demo')) this.out.gain.setTargetAtTime(v, this.ac.currentTime, .02); }
-  setBand(a, b) { this.band = [Math.min(a, b), Math.max(a, b)]; this.ear?.port.postMessage({ band: this.band }); }
+  setBand(a, b) { this.band = this.played.notes.band = [Math.min(a, b), Math.max(a, b)]; this.ear?.port.postMessage({ band: this.band }); }
   // how easily one sound is heard, 0 to 1, .5 to begin with
   setSens(k, v) { this.sens[k] = v; if (Math.abs(v - .5) < .005) delete this.sens[k]; localStorage.setItem(SENS, JSON.stringify(this.sens)); this.ear?.port.postMessage({ sens: this.sens }); }
   // a track of what is heard, for a film
-  audioTrack() { if (!this.node || this.src === 'mime') return null; const d = this.tape = this.ac.createMediaStreamDestination(); this.node.connect(d); return d.stream.getAudioTracks()[0]; }
+  audioTrack() { if (!this.node || !this.sounds) return null; const d = this.tape = this.ac.createMediaStreamDestination(); this.node.connect(d); return d.stream.getAudioTracks()[0]; }
 
   // ---- what was heard
   heard(f) {
     this.lv.set(f.lv); if (f.sp) this.spectrum.set(f.sp); for (const e of f.ev) this.queue.push(e);
     this.sure = f.sure; if (f.sure > .3) this.bpmHeard = f.bpm; this.ref = { beat: f.beat, t: f.t, per: 60 / f.bpm }; this.alive = f.on; this.heardAt = f.t;
   }
-  get time() { return this.src === 'mime' ? now() - this.mimeT : this.ac.currentTime; }
+  get time() { return this.src === 'mime' ? now() - this.mimeT : this.src === 'midi' ? now() : this.ac.currentTime; }
   // the tempo tapped by hand wins until the source changes or it is let go
   tapNow() { const t = this.time; this.taps = this.taps.filter((x) => t - x < 2.4); this.taps.push(t); const n = this.taps.length; if (n > 2) { const per = (t - this.taps[0]) / (n - 1); this.tap = { per, t, beat: Math.round(this.beatAt(t)) }; } this.say(); }
   untap() { this.tap = null; this.taps = []; this.say(); }
@@ -153,6 +184,7 @@ export class Listener extends EventTarget {
   frame() {
     const t = this.time, dt = Math.min(.25, Math.max(0, t - this.last)); let hits;
     if (this.src === 'mime') { hits = []; mime(Math.max(this.last, t - .25), t, hits); this.lv.set(mimeLevels(t)); mimeSpectrum(t, this.lv, this.spectrum); this.alive = true; }
+    else if (this.src === 'midi') { this.heard(this.played.frame(t)); hits = this.queue; this.queue = []; if (!this.alive) this.lv.fill(0); mimeSpectrum(t, this.lv, this.spectrum); }
     else { hits = this.queue; this.queue = []; if (this.heardAt && t - this.heardAt > .6) { this.alive = false; this.lv.fill(0); } }
     this.last = t; const b = this.beatAt(t); this.beat = b < this.beat && this.beat - b < .5 ? this.beat : b;
     const P = this.pulse; for (const h of hits) { if (h.kind in P) P[h.kind] = Math.max(P[h.kind], h.s); if (h.kind === 'drop') this.shift = Math.round(this.beat) % 4; }

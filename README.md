@@ -1,10 +1,14 @@
 # Visualize Your Bruises
 
-Un atelier libre et gratuit pour faire bouger tes images avec le son, dans le navigateur. Rien à installer, pas de compte : tes images restent sur ton ordinateur.
+*[Read this in English](README.en.md)*
+
+Tes images bougent avec ton son, en direct. Un atelier libre et gratuit, dans le navigateur. Rien à installer, pas de compte : tes images restent sur ton ordinateur.
 
 **Ouvrir l'atelier : https://gothfeetenjoyer.github.io/VisualizeYourBruises/**
 
-![L'atelier : un visage en points, ses effets à gauche, ses réglages à droite, le son et les scènes en bas](docs/atelier.webp)
+La page est en français et en anglais (en haut à droite). Pour partager directement la version anglaise : https://gothfeetenjoyer.github.io/VisualizeYourBruises/en/
+
+![L'atelier : une image en points au milieu, ses calques et ses effets à gauche, ses réglages à droite, le son et les scènes en bas](docs/atelier.webp)
 
 ## Ce qu'on y fait
 
@@ -18,19 +22,44 @@ Un atelier libre et gratuit pour faire bouger tes images avec le son, dans le na
 - **Changer de scène** : à la main avec les touches 1 à 9, toutes seules (de 4 à 64 mesures), ou au drop. Quatre passages : fondu, grain, fumée, fondre.
 - **Montrer et exporter** : plein écran, fenêtre à part, film avec le son, image en 4K, projet dans un fichier.
 
-## Pendant un set, à côté de « mes sets »
+## Choisir le son
 
-La page n'utilise **jamais le MIDI**. Elle écoute seulement l'entrée audio USB, donc « mes sets » garde le MIDI du FM-1 pour lui.
+En bas à gauche, un menu dit ce que la page écoute.
 
-1. Branche le FM-1 en USB et ouvre « mes sets » comme d'habitude.
-2. Ouvre l'atelier dans un deuxième onglet. En bas à gauche, choisis « FM-1 en USB » comme son et autorise le micro. La page s'en souvient la fois d'après.
-3. Clique sur « exporter », puis « cet onglet » : il ne reste que l'image. Partage cet onglet, puis retourne sur « mes sets ». L'image continue de bouger tant que l'onglet est partagé.
+| choix | ce qu'elle écoute |
+| --- | --- |
+| FM-1 en USB | l'entrée audio du FM-1, branché en USB |
+| micro ou entrée audio | un micro, une carte son, une table de mixage |
+| MIDI | aucun son : ce que joue un FM-1 avec TAWA, ou les notes d'une autre machine |
+| un onglet | le son d'une autre page (Chrome et Edge sur ordinateur) |
+| un morceau | un fichier audio à toi |
+| démo hardtek, démo muette | pour essayer sans rien brancher |
+
+**Un seul à la fois.** Choisir un son ferme vraiment celui d'avant : le micro est coupé dès que tu prends le MIDI, et le MIDI est rendu aux autres pages dès que tu prends un autre son. Tant que tu ne choisis pas MIDI, la page n'y touche pas.
 
 Si la page entend mal un des sons, touche son nom en bas à gauche (kick, basse, acide, charley, clap ou voix) et règle sa sensibilité. L'entrée USB du FM-1 est plus précise qu'un micro posé dans la pièce.
 
 Le menu du son dit le retard de l'écoute, mesuré sur ton ordinateur (Chrome et Edge). S'il dépasse 45 millièmes de seconde, la page le rattrape toute seule.
 
+## Pendant un set, à côté de « mes sets »
+
+« mes sets » parle au FM-1 par le MIDI. Prends donc le son du FM-1 par l'USB : l'atelier ne touche pas au MIDI, et les deux pages ne se gênent pas.
+
+1. Branche le FM-1 en USB et ouvre « mes sets » comme d'habitude.
+2. Ouvre l'atelier dans un deuxième onglet. Choisis « FM-1 en USB » comme son et autorise le micro. La page s'en souvient la fois d'après.
+3. Clique sur « exporter », puis « cet onglet » : il ne reste que l'image. Partage cet onglet, puis retourne sur « mes sets ». L'image continue de bouger tant que l'onglet est partagé.
+
 Pour un projecteur ou un deuxième écran, prends plutôt « fenêtre à part » et garde cette fenêtre visible : un navigateur arrête de dessiner ce qui est entièrement caché.
+
+## Avec le MIDI
+
+**Un FM-1 avec TAWA, sans le son.** Ferme « mes sets » et les logiciels de musique (sous Windows, un seul programme à la fois tient le MIDI d'un appareil). Choisis « MIDI » et dis oui au navigateur. La page demande au FM-1 ce qui sort de lui et reconnaît le kick, la basse, l'acide, les charleys et le clap. Il n'y a rien à régler.
+
+**Une autre machine ou un logiciel.** La page suit ses notes et son horloge MIDI. Elle devine qui est le kick, la basse et la mélodie. Si elle se trompe : menu du son, « régler le MIDI », « apprendre », puis joue la note. Pour LILY, mets son MIDI sur « sortie ».
+
+**Un contrôleur pour piloter l'image**, avec n'importe quel son : menu du son, « contrôleur MIDI », allume-le, puis « apprendre » et touche le bouton. On peut changer de scène, faire le noir, figer l'image, taper le tempo et régler l'intensité. Un bouton peut aussi tirer un réglage : dans ce que suit le réglage, choisis « bouton MIDI ». Choisir un autre son éteint le contrôleur.
+
+Chrome et Edge connaissent le MIDI, Firefox aussi sur ordinateur. Safari, non.
 
 ## L'écoute, mesurée
 
@@ -87,6 +116,35 @@ Ce qu'il faut savoir pour lire ces chiffres :
 - De la 1.3 à la 1.4, trois chiffres baissent un peu : les basses justes, les retours de kick (2 ratés sur 167) et le retard, 1 ms de plus. C'est le prix des faux kicks en moins.
 - Le tableau est refait à chaque nouvel entraînement, sur les mêmes minutes.
 
+### Avec le MIDI seul
+
+Le même FM-1, les mêmes 40 minutes, mais suivi par ses réponses MIDI, sans aucun son :
+
+| son | trouvés / justes |
+| --- | --- |
+| kick | 93,9 / 92,9 |
+| clap | 98,0 / 97,2 |
+| charley | 97,8 / 92,8 |
+| basse | 97,1 / 93,9 |
+| acide | 98,7 / 96,9 |
+
+Le kick arrive environ 36 ms après, contre 11 ms par le son. Le FM-1 ne dit que le niveau de ce qui sort de lui, dans trois bandes : c'est moins précis que d'écouter. Les kicks réguliers sont trouvés à 98,2 %, les rouleaux à 82,4 %. Quand tu as le choix, prends le son.
+
+### Sur d'autres musiques
+
+L'écoute a surtout appris sur TAWA. Voici ce qu'elle donne sur dix minutes de morceaux fabriqués pour ce test, dans d'autres styles. Ce ne sont pas de vrais disques, donc c'est une indication.
+
+| style | kick | clap ou caisse claire | charley | basse |
+| --- | --- | --- | --- | --- |
+| house | 100 / 100 | 95 / 100 | 100 / 54 | 94 / 83 |
+| techno | 100 / 100 | 93 / 92 | 99 / 100 | 76 / 100 |
+| trance | 100 / 100 | 90 / 100 | 100 / 58 | 99 / 100 |
+| drum and bass | 96 / 77 | 88 / 62 | 70 / 100 | 43 / 87 |
+| rap | 93 / 93 | 81 / 91 | 94 / 94 | 23 / 60 |
+| rock | 99 / 96 | 63 / 48 | 83 / 100 | 10 / 100 |
+
+En clair : le kick tient presque partout. La basse longue du rap et la caisse claire du rock sont mal suivies. Pour ces musiques, fais réagir tes effets au kick, au volume, ou à une bande que tu dessines.
+
 ## Raccourcis
 
 | touche | ce qu'elle fait |
@@ -102,6 +160,10 @@ Ce qu'il faut savoir pour lire ces chiffres :
 
 La liste complète est dans la page, bouton « raccourcis ».
 
+## Un problème, une idée
+
+Dis-le ici : https://github.com/gothfeetenjoyer/VisualizeYourBruises/issues. Le lien « signaler un problème », sur l'accueil et dans le menu du projet, y mène aussi.
+
 ## Les flashs
 
 L'option « flashs doux » est allumée au départ : elle limite les éclairs à trois par seconde. Certaines images qui clignotent peuvent déclencher une crise d'épilepsie, pense à prévenir ton public.
@@ -112,12 +174,12 @@ Du JavaScript sans outil de construction : la page s'ouvre telle quelle.
 
 ```
 node tests/serve.mjs 8080          # puis http://localhost:8080/
-node --test 'tests/*.test.mjs'     # l'écoute du son, les presets, les fichiers de projet
+node --test 'tests/*.test.mjs'     # l'écoute du son, le MIDI, l'anglais, les presets, les fichiers de projet
 node tests/shaders.mjs             # chaque effet est dessiné et change l'image (Playwright)
 node tests/site.mjs                # le parcours complet dans un vrai navigateur (Playwright)
 ```
 
-`CLAUDE.md` explique comment c'est rangé.
+La vidéo de l'accueil : son adresse se met dans `js/video.js`, rien d'autre à changer. `CLAUDE.md` explique comment c'est rangé.
 
 ## Licences
 

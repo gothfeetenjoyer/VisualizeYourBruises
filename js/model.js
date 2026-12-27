@@ -3,6 +3,7 @@ import { BLENDS } from './gfx/glsl.js';
 import { EFFECTS, cols, defaults, flag, num, pick, text } from './gfx/effects.js';
 import { MOTIFS } from './gfx/motifs.js';
 import { wire } from './audio/wires.js';
+import { tr } from './lang.js';
 
 export const VERSION = 2;
 let count = 0;
@@ -26,10 +27,10 @@ export const LAYER_P = [...PLACE, ...COLOUR, ...MOVE, ...REPEAT];
 export const defsOf = (l) => [...LAYER_P, ...(l.type === 'word' ? WORD : []), ...(l.type === 'motif' ? MOTIFS[l.motif]?.p || [] : [])];
 
 export function layer(type, more = {}) {
-  const l = { id: uid(), type, name: KINDS[type], on: true, p: defaults({ p: LAYER_P }), w: {}, blend: 0, move: 0, repeat: 0, ink: '#ffffff', fx: [] };
+  const l = { id: uid(), type, name: tr(KINDS[type]), on: true, p: defaults({ p: LAYER_P }), w: {}, blend: 0, move: 0, repeat: 0, ink: '#ffffff', fx: [] };
   if (type === 'word') Object.assign(l, { text: 'nuit', font: 'Federo', cols: ['#efe7e0'], next: [], suite: { src: 'kick', every: 4, chance: false } }, { p: { ...l.p, ...defaults({ p: WORD }) } });
   if (['image', 'draw', 'video', 'camera'].includes(type)) Object.assign(l, { media: null, more: [], suite: { src: 'kick', every: 4, chance: false }, cut: null });
-  if (type === 'motif') { const m = MOTIFS[more.motif] || MOTIFS.ondes; Object.assign(l, { motif: m.id, name: m.name, p: { ...l.p, ...defaults(m) }, w: clone(m.w) }); }
+  if (type === 'motif') { const m = MOTIFS[more.motif] || MOTIFS.ondes; Object.assign(l, { motif: m.id, name: tr(m.name), p: { ...l.p, ...defaults(m) }, w: clone(m.w) }); }
   return Object.assign(l, more);
 }
 // the same again, under names of its own
@@ -55,7 +56,7 @@ function settings(p, defs) {
 }
 function wires(w, defs) {
   const o = {};
-  for (const d of defs) { const x = w?.[d.k]; if (d.t !== 'num' || !x || typeof x !== 'object') continue; try { const c = wire(x.src, 0); o[d.k] = { ...c, mode: x.mode === 'flow' ? 'flow' : 'hit', to: N(x.to, d), gain: Math.min(3, Math.max(0, +x.gain || 1)), gate: Math.min(.95, Math.max(0, +x.gate || 0)), up: Math.min(4000, Math.max(1, +x.up || c.up)), down: Math.min(20000, Math.max(c.down ? 10 : 0, +x.down || c.down || 0)), every: Math.max(1, Math.min(64, Math.round(+x.every) || 1)), bars: Math.min(64, Math.max(.125, +x.bars || 1)), ...(x.axis === 'y' ? { axis: 'y' } : {}) }; } catch { /* an unknown sound */ } }
+  for (const d of defs) { const x = w?.[d.k]; if (d.t !== 'num' || !x || typeof x !== 'object') continue; try { const c = wire(x.src, 0); o[d.k] = { ...c, mode: x.mode === 'flow' ? 'flow' : 'hit', to: N(x.to, d), gain: Math.min(3, Math.max(0, +x.gain || 1)), gate: Math.min(.95, Math.max(0, +x.gate || 0)), up: Math.min(4000, Math.max(1, +x.up || c.up)), down: Math.min(20000, Math.max(c.down ? 10 : 0, +x.down || c.down || 0)), every: Math.max(1, Math.min(64, Math.round(+x.every) || 1)), bars: Math.min(64, Math.max(.125, +x.bars || 1)), ...(x.axis === 'y' ? { axis: 'y' } : {}), ...(x.src === 'cc' && x.ch >= 1 && x.ch <= 16 && x.n >= 0 && x.n < 128 ? { ch: Math.round(+x.ch), n: Math.round(+x.n) } : {}) }; } catch { /* an unknown sound */ } }
   return o;
 }
 const S = (v, d, n = 80) => (typeof v === 'string' ? v.slice(0, n) : d);

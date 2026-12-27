@@ -4,6 +4,7 @@ import { aspect, canvas, ear, engine, media, thumbs, view, wires } from './core.
 import { Clock } from './gfx/clock.js';
 import { play, player } from './player.js';
 import { keep, kept } from './store.js';
+import { tr } from './lang.js';
 import * as fonts from './fonts.js';
 import * as looks from './mylooks.js';
 import { listen } from './ui/files.js';
@@ -19,6 +20,7 @@ import { route, tidy } from './ui/home.js';
 import './ui/keys.js';
 import './ui/top.js';
 
+for (const e of document.querySelectorAll('#atelier > *, #tabs')) e.setAttribute('aria-label', tr(e.getAttribute('aria-label'))); // what index.html says, in the language of the page
 const frame = $('#frame'), back = $('#back').getContext('2d', { alpha: false }), { body } = document;
 let clock = new Clock(engine.G.gl);
 canvas.addEventListener('webglcontextrestored', () => { clock = new Clock(engine.G.gl); });
