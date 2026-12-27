@@ -48,7 +48,7 @@ export const iconButton = (i, label, onclick, { cls = '', solid, ...more } = {})
 // a row of choices, one of them on
 export function segments(options, value, onpick, { cols, label } = {}) {
   const el = h('.seg', { role: 'radiogroup', 'aria-label': label, style: { gridTemplateColumns: cols ? `repeat(${cols}, minmax(0, 1fr))` : `repeat(${options.length}, auto)` } }); // without a number of columns, as much air on each side of every word
-  const whole = (i) => (cols && i && i % cols === 0 && i === options.length - 1 ? { gridColumn: '1 / -1' } : null); // the last one, alone on its line
+  const n = options.length, rest = cols ? n % cols : 0, whole = (i) => (rest && n > cols && i === n - 1 ? { gridColumn: `${rest} / -1` } : null); // the last one fills its line
   const draw = (v) => el.replaceChildren(...options.map(([k, name], i) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(k === v), style: whole(i), onclick: () => { draw(k); onpick(k); } }, name)));
   draw(value); return el;
 }
