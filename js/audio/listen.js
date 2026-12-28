@@ -1,18 +1,20 @@
 // Where the sound comes from: one source at a time. Choosing one closes the others for good: the microphone is let go when it is not the one chosen, and
 // the MIDI ports are only opened for MIDI and given back at once ("mes sets" needs the FM-1's).
-import { DEMO_BPM, demo, mime, mimeLevels, mimeSpectrum } from './demo.js';
+import { mimeSpectrum } from './demo.js';
 import { LEVELS, SPECTRUM } from './ear.js';
 import { lag, measurable } from './lag.js';
 import { allowed, canMidi } from './midi.js';
+import { MODES, keep as keepMode, names } from './modes.js';
 import { FM1, Played } from './played.js';
 
 const RAW = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
 const USB = /USB|audio codec|line|interface/i, MIC = ['usb', 'mic']; // the two that listen to an audio input
-const KEEP = 'vyb-son', SENS = 'vyb-oreille';
+const KEEP = 'vyb-son';
 export const LATE = .045; // an input heard later than this, in seconds, is taken again
 const HEARD = ['kick', 'bass', 'acid', 'air', 'clap', 'voice']; // what the page draws of the sound, one line each
 const now = () => performance.now() / 1000;
 
+let mode = 'techno'; // the one the page listens in
 export const SOURCES = {
   mime: { name: 'démo muette', help: 'pour voir bouger sans rien brancher' },
   usb: { name: 'FM-1 en USB', help: 'le son de l’appareil branché' },
@@ -20,28 +22,47 @@ export const SOURCES = {
   midi: { name: 'MIDI', help: 'sans le son : ce que joue le FM-1, ou les notes d’une autre machine' },
   tab: { name: 'un onglet', help: 'le son d’une autre page' },
   file: { name: 'un morceau', help: 'un fichier audio à toi' },
-  demo: { name: 'démo hardtek', help: 'une boucle fabriquée ici, avec le son' },
+  demo: { get name() { return MODES[mode].loop.name; }, help: 'une boucle fabriquée ici, avec le son' },
 };
 
 export class Listener extends EventTarget {
   // control(m): a knob or a button of a MIDI controller; true when the page uses it
   constructor() {
     super(); this.control = () => false; this.played = new Played(() => this.say(), (m) => this.control(m)); this.src = 'mime'; this.label = SOURCES.mime.name; this.devices = []; this.device = ''; this.error = ''; this.monitor = false; this.busy = false;
-    this.lv = new Float32Array(LEVELS.length); this.spectrum = new Float32Array(SPECTRUM); this.queue = []; this.bpm = DEMO_BPM; this.sure = 1; this.beat0 = 0; this.at0 = 0; this.tap = null; this.taps = [];
+    this.lv = new Float32Array(LEVELS.length); this.spectrum = new Float32Array(SPECTRUM); this.queue = []; this.sure = 1; this.beat0 = 0; this.at0 = 0; this.tap = null; this.taps = [];
     this.last = 0; this.mimeT = now(); this.offset = 0; this.shift = 0; this.alive = true; this.band = [400, 900]; this.late = null; this.stopSrc = () => {};
     this.trail = Object.fromEntries(HEARD.map((k) => [k, new Float32Array(180)])); this.trailAt = 0; this.pulse = { kick: 0, clap: 0, drop: 0 };
-    try { this.sens = JSON.parse(localStorage.getItem(SENS)) || {}; } catch { this.sens = {}; }
+    this.readSens();
     navigator.mediaDevices?.addEventListener?.('devicechange', () => this.plugged());
   }
   say() { this.dispatchEvent(new Event('change')); }
+
+  // ---- the way of listening (modes.js)
+  get mode() { return mode; }
+  get loop() { return MODES[mode].loop; }
+  readSens() { try { this.sens = JSON.parse(localStorage.getItem(MODES[mode].sens)) || {}; } catch { this.sens = {}; } }
+  // the ear of a mode; the second one is only fetched when it is asked for
+  async hearing(m) {
+    const { worklet, ear = 'ear' } = MODES[m]; if (worklet) await this.ac.audioWorklet.addModule(new URL(worklet, import.meta.url));
+    const node = new AudioWorkletNode(this.ac, ear, { numberOfOutputs: 1 }); node.port.onmessage = ({ data }) => { if (!data.loud && node === this.ear) this.heard(data); }; node.connect(this.mute); return node;
+  }
+  // another way of listening, whatever is being heard: the sound goes on, its ear changes
+  async setMode(m) {
+    if (m === mode || !MODES[m]) return true; const was = this.ear; let next = null;
+    if (this.ac) try { next = await this.hearing(m); } catch (e) { console.warn('mode', m, e); return false; }
+    mode = m; names(m); keepMode(m); this.readSens();
+    if (next) { this.ear = next; next.port.postMessage({ band: this.band, sens: this.sens }); if (this.node) this.node.connect(next); if (was) { was.port.postMessage({ stop: true }); was.disconnect(); if (this.node) this.node.disconnect(was); } }
+    if (this.src === 'mime') { this.mimeT = now(); this.last = 0; } else if (this.src !== 'midi') this.blank();
+    if (this.src === 'demo') await this.open('demo'); this.say(); return true;
+  }
 
   // ---- opening a source
   async context() {
     if (!this.ac) {
       this.ac = new AudioContext({ latencyHint: 'interactive' });
       await this.ac.audioWorklet.addModule(new URL('./ear-worklet.js', import.meta.url));
-      this.ear = new AudioWorkletNode(this.ac, 'ear', { numberOfOutputs: 1 }); this.ear.port.onmessage = ({ data }) => { if (!data.loud) this.heard(data); }; this.ear.port.postMessage({ band: this.band, sens: this.sens });
-      const mute = this.ac.createGain(); mute.gain.value = 0; this.ear.connect(mute).connect(this.ac.destination); // pulled, never heard
+      this.mute = this.ac.createGain(); this.mute.gain.value = 0; this.mute.connect(this.ac.destination); // pulled, never heard
+      this.ear = await this.hearing(mode).catch((e) => { if (mode === 'techno') throw e; mode = 'techno'; names(mode); this.readSens(); return this.hearing(mode); }); this.ear.port.postMessage({ band: this.band, sens: this.sens });
       this.out = this.ac.createGain(); this.out.gain.value = 0; this.out.connect(this.ac.destination);
       this.ac.onstatechange = () => this.say();
     }
@@ -75,7 +96,7 @@ export class Listener extends EventTarget {
   }
   // nothing is listened to any more
   silence(src) { this.stopSrc(); this.src = src; this.label = SOURCES[src].name; this.tap = null; this.queue = []; this.late = null; this.error = ''; this.ac?.suspend(); this.keep(src); }
-  close() { this.played.stop(); this.silence('mime'); this.bpm = DEMO_BPM; this.sure = 1; this.mimeT = now(); this.say(); }
+  close() { this.played.stop(); this.silence('mime'); this.sure = 1; this.mimeT = now(); this.say(); }
   why(src, e) {
     if (src === 'midi') return !canMidi() ? 'Ce navigateur ne connaît pas le MIDI. Chrome, Edge et Firefox le font.' : ['NotAllowedError', 'SecurityError'].includes(e.name) ? 'Le navigateur bloque le MIDI. Autorise-le pour cette page (le petit cadenas à côté de l’adresse), puis réessaie.' : 'Le MIDI ne s’ouvre pas. Ferme les autres programmes qui s’en servent, puis réessaie.';
     if (src === 'mic') return e.name === 'NotAllowedError' ? 'Le navigateur bloque l’entrée audio. Autorise le micro pour cette page (le petit cadenas à côté de l’adresse), puis réessaie.' : 'Je ne trouve ni micro ni entrée audio. Branches-en un, puis réessaie.';
@@ -148,7 +169,7 @@ export class Listener extends EventTarget {
     this.plug(this.ac.createMediaElementSource(el), 'file', file.name.replace(/\.[^.]+$/, ''), () => { el.pause(); URL.revokeObjectURL(el.src); }); this.player = el;
   }
   async open_demo() {
-    const d = demo(this.ac.sampleRate), b = this.ac.createBuffer(1, d.length, this.ac.sampleRate); b.copyToChannel(d, 0);
+    const d = this.loop.demo(this.ac.sampleRate), b = this.ac.createBuffer(1, d.length, this.ac.sampleRate); b.copyToChannel(d, 0);
     const n = this.ac.createBufferSource(); n.buffer = b; n.loop = true; n.start(); this.plug(n, 'demo', SOURCES.demo.name, () => n.stop());
   }
   // the input played by this page too: whoever watches the shared tab hears it
@@ -156,7 +177,7 @@ export class Listener extends EventTarget {
   setVolume(v) { this.volume = v; if (this.out && (this.src === 'file' || this.src === 'demo')) this.out.gain.setTargetAtTime(v, this.ac.currentTime, .02); }
   setBand(a, b) { this.band = this.played.notes.band = [Math.min(a, b), Math.max(a, b)]; this.ear?.port.postMessage({ band: this.band }); }
   // how easily one sound is heard, 0 to 1, .5 to begin with
-  setSens(k, v) { this.sens[k] = v; if (Math.abs(v - .5) < .005) delete this.sens[k]; localStorage.setItem(SENS, JSON.stringify(this.sens)); this.ear?.port.postMessage({ sens: this.sens }); }
+  setSens(k, v) { this.sens[k] = v; if (Math.abs(v - .5) < .005) delete this.sens[k]; localStorage.setItem(MODES[mode].sens, JSON.stringify(this.sens)); this.ear?.port.postMessage({ sens: this.sens }); }
   // a track of what is heard, for a film
   audioTrack() { if (!this.node || !this.sounds) return null; const d = this.tape = this.ac.createMediaStreamDestination(); this.node.connect(d); return d.stream.getAudioTracks()[0]; }
 
@@ -171,11 +192,11 @@ export class Listener extends EventTarget {
   untap() { this.tap = null; this.taps = []; this.say(); }
   beatAt(t) {
     if (this.tap) return this.tap.beat + (t - this.tap.t) / this.tap.per;
-    if (this.src === 'mime') return t * DEMO_BPM / 60;
+    if (this.src === 'mime') return t * this.loop.BPM / 60;
     if (this.ref && this.sure > .3) return this.ref.beat + (t + (this.late || 0) - this.ref.t) / this.ref.per;
     return t * (this.bpmHeard || 120) / 60;
   }
-  get tempo() { return this.tap ? 60 / this.tap.per : this.src === 'mime' ? DEMO_BPM : this.sure > .3 ? this.bpmHeard : 0; }
+  get tempo() { return this.tap ? 60 / this.tap.per : this.src === 'mime' ? this.loop.BPM : this.sure > .3 ? this.bpmHeard : 0; }
 
   // how much of one sound there is now, 0 to 1
   now(k) { return this.pulse[k] ?? (k === 'beat' ? Math.exp(-(((this.beat || 0) % 1 + 1) % 1) * 5) : this.lv[LEVELS.indexOf(k)] || 0); }
@@ -183,7 +204,7 @@ export class Listener extends EventTarget {
   // once a picture: the hits since the last one, the levels, the beat (never going back)
   frame() {
     const t = this.time, dt = Math.min(.25, Math.max(0, t - this.last)); let hits;
-    if (this.src === 'mime') { hits = []; mime(Math.max(this.last, t - .25), t, hits); this.lv.set(mimeLevels(t)); mimeSpectrum(t, this.lv, this.spectrum); this.alive = true; }
+    if (this.src === 'mime') { hits = []; this.loop.mime(Math.max(this.last, t - .25), t, hits); this.lv.set(this.loop.mimeLevels(t)); mimeSpectrum(t, this.lv, this.spectrum); this.alive = true; }
     else if (this.src === 'midi') { this.heard(this.played.frame(t)); hits = this.queue; this.queue = []; if (!this.alive) this.lv.fill(0); mimeSpectrum(t, this.lv, this.spectrum); }
     else { hits = this.queue; this.queue = []; if (this.heardAt && t - this.heardAt > .6) { this.alive = false; this.lv.fill(0); } }
     this.last = t; const b = this.beatAt(t); this.beat = b < this.beat && this.beat - b < .5 ? this.beat : b;

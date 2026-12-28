@@ -25,6 +25,12 @@ const list = {
     show('spirale', '#0f5f55', motif('formes'), all(fx('trame', { taille: 7 }))),
     show('soleil', '#ffd23f', motif('formes', { p: { cotes: 9, n: 10, tourne: 6, ecart: .8, cols: [RED, '#ffd23f'] } }), all(fx('trame', { style: 1, taille: 12, cols: ['#0c61b2', '#e5291f', '#ffcc19', RED, '#ffd23f'] }))),
   ]),
+  // for the trap mode: the kick sends waves, the 808 carries them
+  basses: () => project('basses', [
+    show('808', BLACK, motif('lignes', { p: { n: 34, force: .5, noir: .3 }, w: { force: wire('bass', 1.1) } }), word('808', 'UnifrakturCook', [INK], { p: { taille: 2.1 }, blend: 6, w: { taille: wire('bass', 2.2) } }), all(fx('ondule', { taille: 240, force: 62, reflet: .45 }), fx('grain', { force: .34 }))),
+    show('linceul', BLACK, old('squelette', { p: { taille: 1.12 }, fx: [fx('contraste', { contraste: 1.25, saturation: 0 }, {}), fx('ondule', { depart: 1, taille: 420, force: 84, houle: 10, reflet: .7, duree: 1.8 }, { coup: wire('kick', 1), houle: wire('bass', 56) })] }), all(fx('grain', { force: .34 }, { force: wire('clap', .8) }))),
+    show('rouge profond', BLACK, old('regard', { p: { taille: 1.75, y: .36 }, fx: [fx('ondule', { depart: 3, taille: 300, force: 50 })] }), all(fx('encres', { decalage: 5, grain: .8, contraste: 1.35, cols: ['#0d0a0b', RED, INK] }, { decalage: wire('clap', 26) }))),
+  ]),
   chaines: () => project('chaînes', [
     show('chaînes', BLACK, old('chaines', { crop: [0, .02, 1, .77], repeat: 5, p: { taille: 1.04 }, w: { y: wire('kick', .05), rot: wire('bass', 1.2) }, fx: [fx('contraste', { contraste: 1.1, lumiere: .06, saturation: 0 }, {}), fx('tramage', { taille: 5, niveaux: 5, contraste: 1.25 }, { taille: wire('kick', 11), lumiere: wire('kick', .12) })] })),
     show('en rang', BLACK, motif('chaines', { p: { n: 6 } })),

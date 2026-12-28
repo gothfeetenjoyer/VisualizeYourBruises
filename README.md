@@ -16,10 +16,11 @@ Tout est en français et en anglais (en haut à droite). Pour partager la versio
 
 - **Poser une image** : glisse un fichier sur la page (photo, dessin, GIF, vidéo), colle-la, ou filme avec la caméra. On peut enlever le fond, gommer, recadrer, dessiner, écrire des mots.
 - **Changer d'image sans rien refaire** : « remplacer », dans les trois points d'un calque, ou un fichier posé sur ce calque. Ses effets, ses réglages et sa place restent.
-- **Choisir un look** : 37 presets d'effets tout prêts, rangés par ambiance. Ils sont montrés sur ton image avant que tu choisisses.
-- **Aller plus loin** : 42 effets à empiler, 13 motifs sans image, 11 fusions, et presque tous les réglages se branchent sur le son (kick, basse, acide, charley, clap, voix, drop, ou une bande que tu dessines).
+- **Choisir un look** : 43 presets d'effets tout prêts, rangés par ambiance. Ils sont montrés sur ton image avant que tu choisisses.
+- **Aller plus loin** : 43 effets à empiler, 13 motifs sans image, 11 fusions, et presque tous les réglages se branchent sur le son (kick, basse, acide, charley, clap, voix, drop, ou une bande que tu dessines).
 - **Choisir à quoi chaque effet réagit** : à côté de son nom, l'effet dit quel son il suit. Touche ce nom pour en prendre un autre.
-- **Partir d'un exemple** : douze projets à ouvrir et à démonter, faits avec des gravures, des tableaux et des photos du domaine public, des mots et des motifs.
+- **Choisir ta musique** : un mode techno pour la hardtek et le FM-1, un mode trap pour la trap, le rap et les chansons.
+- **Partir d'un exemple** : treize projets à ouvrir et à démonter, faits avec des gravures, des tableaux et des photos du domaine public, des mots et des motifs.
 - **Ranger à la souris** : les calques, les effets et les scènes se glissent pour changer d'ordre. Un effet se glisse aussi sur un autre calque (avec Ctrl : une copie), et un son se glisse sur le réglage ou l'effet qui doit le suivre.
 - **Garder tes looks** : une chaîne d'effets réglée à ton goût devient un preset à toi. Un calque entier se garde aussi, avec ses effets, pour tes autres projets.
 - **Changer de scène** : à la main avec les touches 1 à 9, toutes seules (de 4 à 64 mesures), ou au drop. Quatre passages : fondu, grain, fumée, fondre.
@@ -36,13 +37,26 @@ En bas à gauche, un menu dit ce que la page écoute.
 | MIDI | aucun son : ce que joue un FM-1 avec TAWA, ou les notes d'une autre machine |
 | un onglet | le son d'une autre page (Chrome et Edge sur ordinateur) |
 | un morceau | un fichier audio à toi |
-| démo hardtek, démo muette | pour essayer sans rien brancher |
+| démo hardtek ou trap, démo muette | pour essayer sans rien brancher |
 
 **Un seul à la fois.** Choisir un son ferme vraiment celui d'avant : le micro est coupé dès que tu prends le MIDI, et le MIDI est rendu aux autres pages dès que tu prends un autre son. Tant que tu ne choisis pas MIDI, la page n'y touche pas.
 
 Si la page entend mal un des sons, touche son nom en bas à gauche (kick, basse, acide, charley, clap ou voix) et règle sa sensibilité. L'entrée USB du FM-1 est plus précise qu'un micro posé dans la pièce.
 
 Le menu du son dit le retard de l'écoute, mesuré sur ton ordinateur (Chrome et Edge). S'il dépasse 45 millièmes de seconde, la page le rattrape toute seule.
+
+## Mode techno, mode trap
+
+En bas, à côté du tempo, « mode » dit pour quelle musique la page tend l'oreille. Chaque mode a son propre réseau de neurones, qui ne sert qu'à lui : le mode techno entend exactement comme avant.
+
+| mode | pour | ce qu'il suit |
+| --- | --- | --- |
+| techno | hardtek, tribe, acid, le FM-1 | kick, basse, acide, charley, clap, voix |
+| trap | trap, rap, chansons | kick, 808 (ou basse), mélodie, charley, snare, voix |
+
+En passant au mode trap, un bouton propose de faire onduler l'image : chaque kick lance une vague, et la 808 la porte tant qu'elle dure. C'est l'effet « ondulation », avec six presets dans la famille « ondulé ». Il marche aussi en mode techno. L'exemple « basses » montre ce que ça donne.
+
+Tu peux changer de mode pendant que le son joue. Le mode et la sensibilité de chaque son sont gardés pour la fois d'après. Avec le MIDI, le mode ne change que les noms.
 
 ## Pendant un set, à côté de « mes sets »
 
@@ -146,7 +160,28 @@ L'écoute a surtout appris sur TAWA. Voici ce qu'elle donne sur dix minutes de m
 | rap | 93 / 93 | 81 / 91 | 94 / 94 | 23 / 60 |
 | rock | 99 / 96 | 63 / 48 | 83 / 100 | 10 / 100 |
 
-En clair : le kick tient presque partout. La basse longue du rap et la caisse claire du rock sont mal suivies. Pour ces musiques, fais réagir tes effets au kick, au volume, ou à une bande que tu dessines.
+En clair : en mode techno, le kick tient presque partout, mais la basse longue du rap et la caisse claire du rock sont mal suivies. C'est pour elles que le mode trap existe.
+
+### Le mode trap, mesuré
+
+Dix-sept minutes de trap, rap, drill, phonk, pop, rock, reggaeton, drum and bass et ballades, fabriquées pour ce test avec des batteurs, des instruments et des mots enregistrés que le réseau n'a jamais entendus.
+
+<!-- banc trap -->
+| son | outils similaires | mode techno | mode trap |
+| --- | --- | --- | --- |
+| kick | 60,8 / 42,1 | 55,9 / 75,4 | **84,0 / 92,6** |
+| caisse claire ou clap | 67,1 / 39,3 | 47,0 / 71,1 | **75,9 / 90,0** |
+| charley | 70,7 / 63,4 | 53,7 / 79,9 | **83,1 / 83,7** |
+| basse, 808 | 66,7 / 38,5 | 33,0 / 58,9 | **81,4 / 74,8** |
+| mélodie | 62,5 / 12,2 | 61,5 / 21,0 | **56,7 / 69,0** |
+| retard du kick, la moitié du temps | 20 ms | 20 ms | **14 ms** |
+<!-- /banc trap -->
+
+- Ce mode est moins précis que le mode techno sur la hardtek. Il reste bien au-dessus de lui sur ces musiques-là.
+- La mélodie est le point faible : il en manque presque la moitié. Le kick rate surtout en pop et en drum and bass.
+- Une 808 qui part en même temps que le kick est dite comme un kick. Ce qui porte l'image ensuite, c'est son volume, tant qu'elle dure.
+- Les 808 et une partie des kicks et des caisses claires sont faites par le même synthé que pendant l'entraînement, avec d'autres réglages. Ce ne sont pas de vrais disques, donc c'est une indication.
+
 
 ## Raccourcis
 
@@ -188,6 +223,13 @@ La vidéo de l'accueil : son adresse se met dans `js/video.js`, rien d'autre à 
 ## Licences
 
 Le code et les exemples sont sous licence MIT (`LICENSE`) : tu peux tout reprendre et modifier. Les polices sont sous leur propre licence libre, dans `fonts/licences`.
+
+L'oreille du mode trap a appris sur des morceaux fabriqués avec des collections libres. Aucun de leurs sons n'est dans ce dépôt, seulement ce que le réseau a appris :
+
+- [Groove MIDI Dataset](https://magenta.tensorflow.org/datasets/groove), Google Magenta, licence CC BY 4.0 : des batteurs
+- [NSynth](https://magenta.tensorflow.org/datasets/nsynth), Google Magenta, licence CC BY 4.0 : des notes d'instruments
+- [Speech Commands](https://arxiv.org/abs/1804.03209), Pete Warden, Google, licence CC BY 4.0 : des mots dits
+- FluidR3 GM, Frank Wen, licence MIT : des instruments
 
 Les images anciennes (`img/musee`) sont dans le domaine public. Elles viennent de la collection ouverte du Metropolitan Museum of Art, à New York, et sont recadrées, détourées et recolorées ici :
 

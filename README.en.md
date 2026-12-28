@@ -13,7 +13,7 @@ The home page shows what it does and lets you try it. The workshop has its own a
 ## What it does
 
 - **Any picture**: drop a photo, a drawing, a GIF or a video on the page, paste it, or film with the camera. Remove the background, erase, crop, draw, write words.
-- **A look in one click**: 37 presets, shown on your own picture before you choose. Then 42 effects to stack, 13 motifs without any picture, 11 blends.
+- **A look in one click**: 43 presets, shown on your own picture before you choose. Then 43 effects to stack, 13 motifs without any picture, 11 blends.
 - **Everything follows the sound**: kick, bass, acid, hats, clap, voices, drop, or a band you draw. Each effect says which sound it follows; touch that name to pick another.
 - **Scenes**: by hand with the keys 1 to 9, by themselves every few bars, or on the drop.
 - **On stage and out**: full screen, a separate window for a projector, a film with the sound, a picture in 4K, a project in a file.
@@ -30,9 +30,11 @@ A **MIDI controller** can drive the picture with any sound: sound menu, "MIDI co
 
 Chrome and Edge know MIDI, Firefox too on a computer. Safari does not.
 
+**Two modes**, next to the tempo: "techno" for hardtek and the FM-1, "trap" for trap, rap and songs. Each has a neural network of its own. In trap mode the page follows the kick, the 808, the snare, the hats, the melody and the voice, and offers to make the picture ripple: each kick sends a wave, the 808 carries it.
+
 ## How well it listens
 
-A small neural network, running in your browser, tells the kick from the bass, the acid, the hats and the clap. It learned mostly on the hardtek of TAWA, so it is at its best there: the tables, measured again after every training, are in the [French README](README.md#lécoute-mesurée). On other styles the kick holds nearly everywhere; the long bass of rap and the snare of rock are followed poorly, so make your effects follow the kick, the volume or a band you draw.
+A small neural network, running in your browser, tells the kick from the bass, the acid, the hats and the clap. It learned mostly on the hardtek of TAWA, so it is at its best there: the tables, measured again after every training, are in the [French README](README.md#lécoute-mesurée). For trap, rap and songs, choose the trap mode: it learned on songs made from free collections of recorded drummers, instruments and words (credited in the French README). It is less precise than the techno mode on its own music, but much better on theirs.
 
 ## Flashes
 

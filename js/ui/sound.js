@@ -4,7 +4,7 @@ import { ask, button, closeMenu, h, icon, iconButton, menu, prompt, toast, toggl
 import { asIs, tr } from '../lang.js';
 import { LATE, SOURCES } from '../audio/listen.js';
 import { PASSAGES } from '../gfx/glsl.js';
-import { clone, copyOf, scene as newScene, uid } from '../model.js';
+import { clone, copyOf, effect, layer, scene as newScene, uid } from '../model.js';
 import { aspect, ear, scenePicture, thumbs, wires } from '../core.js';
 import { CHANGES, go } from '../player.js';
 import { corde } from './corde.js';
@@ -14,8 +14,10 @@ import { SRC } from '../audio/wires.js';
 import { pickFiles } from './files.js';
 import { film, filmNow } from './export.js';
 import { stagehand } from './live.js';
+import { MODES, kept as keptMode } from '../audio/modes.js';
 import { openMidi } from './midi.js';
 
+ear.setMode(keptMode()); // before anything here says the name of a sound
 const box = document.getElementById('sound'), ROWS = ['kick', 'bass', 'acid', 'air', 'clap', 'voice'];
 const meter = h('span.meter', { 'aria-hidden': 'true' }, Array.from({ length: 10 }, () => h('i'))), label = h('span.src'), time = h('span.time'), bpm = h('span.bpm'), tap = button('taper', () => ear.tapNow(), { hint: 'Tape en rythme pour donner le tempo' }), free = button('auto', () => ear.untap(), { hint: 'Revenir au tempo entendu' });
 const source = h('button.line.source', { type: 'button', 'aria-haspopup': 'menu', onclick: () => (source.getAttribute('aria-expanded') === 'true' ? closeMenu() : openSources(source)) }, icon('usb'), label, meter, icon('down', 14));
@@ -23,8 +25,9 @@ const freeze = iconButton('pause', 'Figer l’image (espace)', () => stagehand.f
 const trails = h('canvas.trails', { width: 816, height: 252, role: 'img', 'aria-label': 'Ce que la page entend : kick, basse, acide, charleys, clap et voix' });
 const names = h('.names', null, ROWS.map((k) => h('button', { type: 'button', 'data-k': k, 'aria-haspopup': 'menu', title: `Glisse-le sur un réglage ou un effet : il suivra ${SRC[k].say}. Un clic règle comment la page l’entend.`, onclick: (e) => openSens(k, e.currentTarget) }, SRC[k].name)));
 for (const b of names.children) takes(b, () => soundInHand(b.dataset.k));
+const modeName = h('span'), mode = h('button.b.mode', { type: 'button', 'aria-haspopup': 'menu', title: 'Ce que la page sait le mieux entendre', onclick: () => (mode.getAttribute('aria-expanded') === 'true' ? closeMenu() : openModes()) }, h('span.n', null, 'mode '), modeName);
 const scenes = h('.scenes');
-box.append(h('.transport', null, freeze, rec, time, source, bpm, h('span.unit', null, 'BPM'), tap, free, h('span.gap')), h('.lower', null, h('.heard', null, names, trails), scenes));
+box.append(h('.transport', null, freeze, rec, time, source, bpm, h('span.unit', null, 'BPM'), tap, free, h('span.gap'), mode), h('.lower', null, h('.heard', null, names, trails), scenes));
 
 export async function open(src, arg) {
   const ok = await ear.open(src, arg); if (ok && src === 'midi') setTimeout(() => { if (ear.src === 'midi' && ear.midiSays) toast(ear.midiSays, { time: 9000 }); }, 1800);
@@ -37,6 +40,15 @@ export function openSources(anchor) {
   const loud = now === 'file' || now === 'demo' ? ['-', { el: h('.pad', null, corde({ def: { k: 'v', n: 'volume', min: 0, max: 1, d: .8, u: '%', c: 2 }, get: () => ear.volume ?? .8, set: (v) => ear.setVolume(v) })) }] : listens() || now === 'tab' ? ['-', { el: h('.pad', { title: 'Utile si le public n’écoute que l’onglet partagé. Sinon tu l’entendrais deux fois.' }, toggle('faire sortir le son par cette page', ear.monitor, (v) => ear.setMonitor(v)), ear.late !== null && h('p.note.late', null, `retard de l’écoute : ${Math.round(ear.late * 1000)} ms`, ear.late > LATE && '. C’est beaucoup : débranche et rebranche le câble, ou ferme les programmes lourds.')) }] : [];
   menu(anchor, [{ title: 'un seul son à la fois : choisir l’un ferme l’autre' }, item('usb'), item('mic'), item('midi'), item('tab'), item('file', async () => { const [f] = await pickFiles('audio/*'); if (f) open('file', f); }), item('demo'), item('mime'), ...devices, ...loud, '-', { text: now === 'midi' ? 'régler le MIDI' : 'contrôleur MIDI', hint: now === 'midi' ? 'les notes, les boutons' : 'des boutons pour les scènes', icon: 'knobs', do: openMidi }], { width: 328 });
 }
+
+// the way of listening: hardtek, or trap and songs
+function openModes() { menu(mode, [{ title: 'ce que tu écoutes' }, ...Object.entries(MODES).map(([k, m]) => ({ text: m.name, hint: m.help, on: ear.mode === k, do: () => setMode(k) }))], { width: 300 }); }
+export async function setMode(k) {
+  if (k === ear.mode) return; if (!await ear.setMode(k)) return toast('Ce mode ne se charge pas. Vérifie la connexion, puis réessaie.'); sayMode(); emit('edit');
+  const waves = () => scene().layers.some((l) => l.on && l.fx.some((f) => f.type === 'ondule'));
+  if (k === 'trap') toast('La page écoute maintenant la 808, la snare, la mélodie et la voix.', waves() ? { time: 6000 } : { time: 9000, name: 'faire onduler l’image', act: () => { if (!waves()) edit((p, sc) => { let l = sc.layers.at(-1); if (l?.type !== 'all') sc.layers.push(l = layer('all')); l.on = true; l.fx.unshift(effect('ondule')); S.layer = l.id; S.fx = l.fx[0].id; }); } });
+}
+function sayMode() { modeName.textContent = tr(MODES[ear.mode].name); for (const b of names.children) { const { name, say } = SRC[b.dataset.k]; b.textContent = tr(name); b.title = tr(`Glisse-le sur un réglage ou un effet : il suivra ${say}. Un clic règle comment la page l’entend.`); } }
 
 // how easily one of the sounds is heard
 function openSens(k, anchor) {
@@ -71,7 +83,7 @@ on('scene', () => { render(); const l = scene().layers; if (S.layer && !l.some((
 
 // ---- what it says about the sound
 function sayEar() { const wrong = ear.error || ear.midiSays; label.textContent = ear.asleep ? tr('touche la page') : ear.src === 'midi' ? ear.played.names.join(', ') || 'MIDI' : tr(ear.label, true); source.firstChild.replaceWith(icon(ear.src === 'demo' || ear.src === 'file' ? 'wave' : ICONS[ear.src])); source.classList.toggle('warn', !!wrong || ear.asleep); source.title = tr(wrong || SOURCES[ear.src].help); free.hidden = !ear.tap; }
-ear.addEventListener('change', sayEar); sayEar();
+ear.addEventListener('change', sayEar); sayEar(); sayMode();
 const clock = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`; let shownT = '', shownB = '', t0 = performance.now(), n = 0;
 on('source', () => { t0 = performance.now(); });
 export function tick() {

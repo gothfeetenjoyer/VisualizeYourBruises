@@ -10,10 +10,18 @@ export const PALETTES = [
   ['forêt', '#06130e', '#0f5f55', '#5fae6a', '#d9e8a0', '#f2c230'], ['minitel', '#00140d', '#00593c', '#00c07f', '#7dffcf', '#f2fff9'], ['gris', '#0a0a0a', '#3b3b3b', '#7a7a7a', '#bdbdbd', '#f5f5f5'],
 ];
 
-export const FAMS = ['éthéré', 'imprimé', 'écran', 'psyché', 'mignon', 'mouvement'];
+export const FAMS = ['ondulé', 'éthéré', 'imprimé', 'écran', 'psyché', 'mignon', 'mouvement'];
 export const LOOKS = [];
 const NB = { saturation: 0, contraste: 1.25 }; // black and white
 const look = (fam, id, name, ...fx) => LOOKS.push({ id, fam, name, make: (tone) => fx.map(([type, p = {}, w = null]) => effect(type, typeof p === 'function' ? p(tone) : p, w, tone)) });
+
+// made for the trap mode: the kick sends waves, the 808 carries them
+look('ondulé', 'houle', 'houle', ['ondule', {}, null], ['grain', { force: .24 }, {}]);
+look('ondulé', 'membrane', 'membrane', ['ondule', { taille: 170, force: 34, houle: 0, duree: .9, vitesse: 1.5, reflet: .5 }, { coup: kick(1), houle: bass(12) }], ['camera', { force: 0, zoom: 1.02, flou: .3 }, { zoom: bass(1.1) }], ['points', { taille: 2.4, densite: 1.5 }, {}]);
+look('ondulé', 'drap', 'drap mouillé', ['contraste', { ...NB, contraste: 1.2 }, {}], ['ondule', { depart: 1, taille: 420, force: 80, houle: 10, reflet: .7, duree: 1.8 }, { coup: kick(1), houle: bass(56) }], ['grain', { force: .3 }, {}]);
+look('ondulé', 'sirop', 'sirop', ['ondule', { taille: 620, force: 60, houle: 14, vitesse: .45, duree: 3, reflet: .15 }, { coup: kick(1), houle: bass(70) }], ['trainees', { duree: .7, zoom: 1.003, dy: -1 }, { zoom: bass(1.014) }], ['degrade', { contraste: 1.5, cols: ['#07040d', '#2c1548', '#8f4a94', '#f0cfe4'] }, {}], ['grain', { force: .3 }, {}]);
+look('ondulé', 'grave', 'très grave', ['contraste', { ...NB, contraste: 1.3 }, {}], ['ondule', { depart: 3, taille: 240, force: 50, houle: 4, reflet: .4 }, { coup: kick(1), houle: bass(30) }], ['echo', { copies: 2, ecart: .08, dy: 0, dx: 10, fondu: .5 }, { dx: bass(46) }], ['bords', { force: 24, net: .62, noir: .6 }, { net: kick(.95) }]);
+look('ondulé', 'tirage', 'tirage qui gondole', ['ondule', { depart: 2, taille: 360, force: 40, houle: 6, reflet: .25 }, { coup: kick(1), houle: bass(36) }], ['encres', { decalage: 5, grain: .8, contraste: 1.35, cols: ['#0d0a0b', '#d3232b', '#efe7e0'] }, { decalage: clap(26) }]);
 
 look('éthéré', 'peau', 'peau de grain', ['points', { taille: 2.6, densite: 1.35, tremble: .3 }, { densite: kick(2.3) }], ['halo', { force: .5, taille: 90, seuil: .3 }, { force: kick(1.3) }]);
 look('éthéré', 'fantome', 'fantôme', ['contraste', { ...NB, contraste: 1.1 }, {}], ['fumee', { force: .75, monte: .5, duree: .85 }, { force: kick(1), tourne: bass(1.7) }], ['bords', { force: 60, net: .3, noir: .55 }, { net: kick(.62) }], ['grain', { force: .3 }, {}]);
@@ -78,6 +86,7 @@ export const VARIANTS = {
   vhs: [['usée', { decroche: .8, bruit: .7, bave: .8 }], ['propre', { decroche: .08, bruit: .12, bave: .6 }, {}]],
   cellules: [['corail', { cols: ['#2a0a12', '#ff7a70'] }], ['couleur', { couleur: true }], ['larges', { taille: 26 }], ['calmes', { vie: 0 }, { lumiere: bass(.1) }]],
   vagues: [['huile', { taille: 420, force: 46, vitesse: .4 }], ['frisson', { taille: 60, force: 5, vitesse: 3 }, { force: kick(24) }], ['drapeau', { sens: 0, taille: 520, force: 30 }]],
+  ondule: [['ronds dans l’eau', { taille: 130, force: 22, duree: 2.2, houle: 0 }, { coup: kick(1) }], ['grande houle', { force: 0, houle: 12, taille: 700, vitesse: .6 }, { houle: bass(90) }], ['fouet', { depart: 2, taille: 200, force: 110, vitesse: 2.4, duree: .7 }], ['pris en étau', { depart: 3, force: 70 }]],
   loupe: [['pincé', { force: -.4 }, { force: kick(-.9) }], ['goutte', { rayon: .28, force: .7 }, { x: slow(.6, 2) }], ['tout l’écran', { rayon: 1.4, force: .4 }]],
   fondre: [['cire', { taille: 60, force: .3, depuis: .1 }], ['lent', { vitesse: .12, force: .5 }, { force: slow(.95, 8) }], ['tout s’écroule', { force: .2, depuis: 0 }, { force: drop(1) }]],
   coulures: [['vers le haut', { sens: 90 }], ['de côté', { sens: 0 }], ['longues', { longueur: .95, vitesse: .8 }], ['courtes', { longueur: .3 }]],

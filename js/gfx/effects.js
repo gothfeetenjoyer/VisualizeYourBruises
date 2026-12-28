@@ -1,4 +1,4 @@
-// The 42 effects. Each one: its settings, what the sound moves when it is added, and its shader, fx(v) -> colour.
+// The 43 effects. Each one: its settings, what the sound moves when it is added, and its shader, fx(v) -> colour.
 // Lengths in 'px' are those of a picture whose short side is 1080: an effect looks the same at every quality.
 // bright, dark: what it starts with instead on a bright or a dark picture.
 import { wire } from '../audio/wires.js';
@@ -95,6 +95,21 @@ add('matière', 'cellules', 'cellules', [num('taille', 'taille', 5, 70, 11, 'px'
 /* ---------- déformer ---------- */
 add('déformer', 'vagues', 'vagues', [num('force', 'force', 0, 160, 24, 'px', 1.4), num('taille', 'taille', 30, 900, 260, 'px', 1.5), num('vitesse', 'vitesse', 0, 4, .7, 'x'), num('sens', 'sens', 0, 180, 60, '°')], { force: wire('bass', 62) },
   `vec4 fx(vec2 v){ vec2 P = v * R, d = vec2(cos(radians(p_sens)), sin(radians(p_sens))), n = vec2(-d.y, d.x); float a = dot(P, d) / p_taille * TAU, b = dot(P, n) / p_taille * TAU * .83; P += n * p_force * sin(a + ph * 2.) + d * p_force * .8 * sin(b - ph * 1.7 + .6 * sin(a * .5)); return M(P / R); }`);
+// each kick sends a wave across the picture, which goes on after it; the bass holds a swell under it as long as it lasts (made for the 808)
+add('déformer', 'ondule', 'ondulation', [num('coup', 'vague lancée', 0, 1, 0, '%'), num('force', 'hauteur des vagues', 0, 160, 44, 'px', 1.4), num('houle', 'houle', 0, 120, 5, 'px', 1.4), num('taille', 'longueur d’onde', 60, 900, 300, 'px', 1.5), num('vitesse', 'vitesse', .1, 4, 1, 'x'), num('duree', 'durée', .2, 4, 1.3, 's'), pick('depart', 'les vagues partent', ['du centre', 'du bas', 'de la gauche', 'des deux côtés']), num('reflet', 'reflet', 0, 1, .3, '%')], { coup: wire('kick', 1), houle: wire('bass', 34) },
+  `uniform vec2 waves[6];
+   vec4 fx(vec2 v){ vec2 q = (v - .5) * vec2(A, 1.), D = vec2(0.); float l = p_taille / R.y, slope = 0., k = TAU / l;
+     vec2 way = vec2(0., 1.); float d = q.y + .5; if (p_depart < .5) { d = length(q); way = q / max(d, 1e-3) * smoothstep(0., l * .5, d); } else if (p_depart > 2.5) { d = .5 * A - abs(q.x); way = vec2(-sign(q.x) * smoothstep(0., l * .3, abs(q.x)), 0.); } else if (p_depart > 1.5) { d = q.x + .5 * A; way = vec2(1., 0.); }
+     vec2 n = vec2(-way.y, way.x); float bend = d + .05 * (vn(q * 3. + seed) - .5);
+     for (int i = 0; i < 6; i++) { float s = waves[i].y; if (s <= 0.) continue; float x = bend - waves[i].x * .85, e = exp(-x * x / (l * l * (.7 + waves[i].x))) * s; D += way * e * sin(k * x); slope += e * cos(k * x); }
+     D *= p_force; float a = k * .62 * q.x + ph * 1.9, b = k * .5 * q.y - ph * 1.5, h1 = sin(b + .7 * sin(a * .5)), h2 = sin(a + .6 * sin(b * .7)); D += p_houle * vec2(h1, h2 * .8); slope = slope * min(1., p_force / (30. * px)) + .5 * cos(a + .6 * sin(b * .7)) * min(1., p_houle / (30. * px));
+     vec4 c = M(v + D / R); c.rgb *= 1. + p_reflet * .8 * slope; c.rgb = min(c.rgb, vec3(c.a)); return c; }`,
+  { run(x) {
+    const { V, inst: I, ph } = x, L = I.waves ??= [], rise = V.coup - (I.was ?? V.coup); I.was = V.coup;
+    if (rise > .12 && !(x.T - I.last < .07)) { L.unshift([ph, .35 + .65 * V.coup]); I.last = x.T; L.length = Math.min(6, L.length); }
+    // how far each one has gone and what is left of it; one that comes from before the clock turned round is over
+    const waves = new Float32Array(12); L.forEach(([p0, s], i) => { const age = (ph - p0) / Math.max(.1, V.vitesse); if (age >= 0 && age < V.duree) waves.set([ph - p0, s * (1 - age / V.duree) ** 1.5], i * 2); }); return x.pass('main', x.out, { waves });
+  } });
 add('déformer', 'loupe', 'loupe', [num('force', 'force', -1, 1, .45, '%'), num('rayon', 'taille', .05, 1.4, .5, '%'), ...xy, num('bord', 'bord coloré', 0, 1, .2, '%')], { force: wire('kick', .85) },
   `vec4 at(vec2 q, vec2 c, float k){ float r = length(q - c) / p_rayon; if (r < 1.) { float s = p_force * k, z = s > 0. ? mix(1. - .82 * s, 1., pow(r, 1.6)) : 1. - s * 1.6 * (1. - r) * (1. - r); q = c + (q - c) * z; } return M(q / vec2(A, 1.) + .5); }
    vec4 fx(vec2 v){ vec2 q = (v - .5) * vec2(A, 1.), c = vec2(p_x * A, p_y) * .5; vec4 a = at(q, c, 1.); if (p_bord < .01) return a; vec4 r = at(q, c, 1. + p_bord * .3), b = at(q, c, 1. - p_bord * .3); return vec4(r.r, a.g, b.b, max(a.a, max(r.a, b.a))); }`);

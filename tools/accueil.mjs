@@ -57,11 +57,11 @@ ${M.sounds.map((s) => `          <tr><th scope="row">${s.name}</th>${[...s.us, .
     </details>`;
 }
 
-// ---- the examples, each with where its picture comes from
+// ---- the examples, each with where its picture comes from: twelve, for full rows (the thirteenth, words like « ce soir », is in the workshop)
 function cards() {
   const works = [...new Map(MUSEUM.map((m) => [m.link, m])).values()];
   return `    <ul class="grille">
-${examples().map((p) => `      <li><a href="atelier.html#${p.id}"><span class="cadre" data-ex="${p.id}"><img src="img/ex/${p.id.slice(3)}.webp" alt="" width="640" height="360" loading="lazy"></span><b>${p.name}</b><small>${creditOf(mediasOf(p))}</small></a></li>`).join('\n')}
+${examples().filter((p) => p.id !== 'ex-blanche').map((p) => `      <li><a href="atelier.html#${p.id}"><span class="cadre" data-ex="${p.id}"><img src="img/ex/${p.id.slice(3)}.webp" alt="" width="640" height="360" loading="lazy"></span><b>${p.name}</b><small>${creditOf(mediasOf(p))}</small></a></li>`).join('\n')}
     </ul>
     <details class="sources">
       <summary>D’où viennent les images</summary>

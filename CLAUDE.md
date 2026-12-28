@@ -50,6 +50,12 @@ other sites of the account). `main` is the site (GitHub Pages, from the branch).
   loop made here, and `mime`, the same without a sound. `wires.js`: a setting pulled by a sound, `{ src, mode: hit | flow, to, gain,
   gate, up, down, every }`; sounds less than a quarter of a second apart make it fall faster, so that each kick of KICK VAR is seen
   (`tests/wires.test.mjs`). In the code the hats are `air`; until version 1 of the projects `voice` was in fact the acid (`clean()` turns it).
+- Two ways of listening (`modes.js`), one at a time: `techno`, the ear above, and `trap`, asked for by the person for friends (trap, rap, songs). They
+  wanted them never mixed: the second ear is the same code with tables and thresholds of its own (`songs.js`, `songs-tables.js`), run by `song-worklet.js`,
+  fetched only when chosen. **A change for one must not move the other**: `Ear(rate, hop, how)` without `how` is the techno ear, bit for bit. Both tell the same
+  six sounds, so projects work in both; only the names change (`acid` is the melody, `clap` the snare, `bass` the 808). `trap.js` is its demo. What made it is in
+  the project's files, `visualize-your-bruises/oreille/chansons/`: songs made from recorded drummers, instruments and words of free collections (credited in
+  `README.md`), 808s and kicks made there, a quarter of the sounds kept for its bench. The person's own song was learned from with their yes, never put here.
 - MIDI: `midi.js` opens the ports in a small hidden frame, because Chrome on Windows keeps a port until the page that opened it is gone: closing is taking the
   frame away (reasoned from Chrome's own notes, not tried on Windows from here). `played.js` turns what comes into the frames the ear would have given.
   `notes.js`: the notes and the clock of any machine. `fm1.js`: an FM-1 running TAWA, which sends no notes: it is asked every 13 ms for the loudness of what
@@ -97,13 +103,14 @@ The person asked for it: « L'écoute, mesurée » in `README.md` is measured ag
 with a new line in the table of the versions. The other column says « outils similaires »: never the name of a tool, there or in a commit.
 The bench is `sim/banc.py` in the project's files (`visualize-your-bruises/oreille/`, how to run it in its `LISEZMOI.md`); it writes between
 the two `banc` marks. Its 40 minutes are kept for it: never learned from, no threshold chosen on them. If a number goes down, say so.
+The second ear has its own table (`banc trap`), written by `oreille/chansons/banc_s.py` after every training of it.
 Under it, two tables made the same way: « Avec le MIDI seul » (`oreille/midi/page.mjs` on the same minutes, after every change to `fm1.js` or its tables) and
 « Sur d'autres musiques » (`sim/genres.py`, after every change to the ear).
 
 ## Before pushing
 
 ```
-node --test 'tests/*.test.mjs'     # 40 s: the ear, MIDI, the English words, the home page, the presets, the project files
+node --test 'tests/*.test.mjs'     # 40 s: the two ears, MIDI, the English words, the home page, the presets, the project files
 node tests/shaders.mjs             # 20 s: every effect, motif, blend, preset is drawn and changes the picture
 node tests/site.mjs [names]        # 3 min: the page used as a person would, in Chromium; with a MIDI made of nothing (fake-midi.js, fake-fm1.js, fm1.json)
 ```

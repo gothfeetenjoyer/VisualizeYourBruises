@@ -93,7 +93,7 @@ class Spectrum {
 // the tempo: the gap that repeats best over the last 8 seconds of kicks, and where the beat falls
 const TN = 768, BPM0 = 70, BPM1 = 216;
 class Tempo {
-  constructor(rate) { this.rate = rate; this.o = new Float32Array(TN); this.i = 0; this.n = 0; this.ac = new Float32Array(TN); this.lag = -1; this.w = new Float32Array(TN); this.reset(); }
+  constructor(rate, usual = 152) { this.rate = rate; this.usual = usual; this.o = new Float32Array(TN); this.i = 0; this.n = 0; this.ac = new Float32Array(TN); this.lag = -1; this.w = new Float32Array(TN); this.reset(); }
   reset() { this.per = 60 / 150; this.sure = 0; this.anchor = 0; this.count = 0; this.vote = 0; this.cand = 0; this.off = 0; this.o.fill(0); this.n = 0; this.lag = -1; }
   add(v, t) { this.i = (this.i + 1) % TN; this.o[this.i] = v; this.n++; this.t = t; if (this.lag < 0 && this.n % 32 === 0 && this.n > 190) this.begin(); }
   begin() {
@@ -116,7 +116,7 @@ class Tempo {
       const L = 60 / q * this.rate; let s = 0, n = 0;
       // the beat itself counts more than its multiples: a beat and a half repeats every three beats too
       for (const [k, g] of [[1, 2.2], [2, 1], [4, 1], [8, .5]]) { const v = at(L * k); if (v !== null) { s += v * g; n += g; } }
-      s = s / n * Math.exp(-.5 * (Math.log2(q / 152) / .75) ** 2);
+      s = s / n * Math.exp(-.5 * (Math.log2(q / this.usual) / .75) ** 2);
       if (s > best) { best = s; B = q; }
     }
     const conf = clamp((best / pw - .12) / .35); this.sure += (conf - this.sure) * .45;
@@ -145,12 +145,13 @@ class Tempo {
 }
 
 export class Ear {
-  constructor(rate, hop = 128) {
-    this.rate = rate; this.hop = hop; this.dt = hop / rate; this.t = 0; this.n = 0; this.k = 0;
+  // how: another way of listening (songs.js): its tables, how sure it must be of each sound, the tempo it expects
+  constructor(rate, hop = 128, how = {}) {
+    this.surest = how.SURE || SURE; this.kicking = how.KICK || KICK; this.rate = rate; this.hop = hop; this.dt = hop / rate; this.t = 0; this.n = 0; this.k = 0;
     this.b = {}; for (const n of NAMES) this.b[n] = new Band(BANDS[n], rate);
     this.decay = Math.exp(-this.dt / 7); this.range = { volume: new Range(this.dt, 1e-3), mine: new Range(this.dt, 6e-4) }; this.pick = { volume: new Picker(.2, .07), mine: new Picker(.18, .06) };
-    this.net = new Net(rate); this.heard = HEARS.map(() => ({ was: 0, t: -9, run: KICK.map(() => 0) })); this.sens = {};
-    this.spec = new Spectrum(rate); this.tempo = new Tempo(rate / hop / 4); this.odf = 0; this.lastDrop = -9; this.kicks = 0; this.kicked = -9; this.loud = 0;
+    this.net = new Net(rate, how.tables); this.heard = HEARS.map(() => ({ was: 0, t: -9, run: this.kicking.map(() => 0) })); this.sens = {};
+    this.spec = new Spectrum(rate); this.tempo = new Tempo(rate / hop / 4, how.usual); this.odf = 0; this.lastDrop = -9; this.kicks = 0; this.kicked = -9; this.loud = 0;
     this.full = 0; this.gone = 0; this.quiet = 0; this.low = 0; this.level = Object.fromEntries(LEVELS.map((k) => [k, 0])); this.events = [];
   }
   setBand(a, b) { this.b.mine = new Band([Math.max(20, Math.min(a, b)), Math.max(a, b)], this.rate); this.range.mine = new Range(this.dt, 6e-4); }
@@ -199,9 +200,9 @@ export class Ear {
       const least = (sure) => 1 / (1 + (1 / sure - 1) * Math.exp(ease)), lv = Math.min(1, net.level[i] ** 2 * 2 ** (ease / 2)); if (k in L) L[k] = lv;
       if (k === 'kick') {
         this.odf = Math.max(this.odf, p - h.was); h.was = p; // the tempo listens to its starts
-        let since = -1; KICK.forEach((sure, n) => { h.run[n] = p > Math.max(.5, least(sure)) ? h.run[n] + 1 : 0; if (h.run[n] > n) since = n; });
+        let since = -1; this.kicking.forEach((sure, n) => { h.run[n] = p > Math.max(.5, least(sure)) ? h.run[n] + 1 : 0; if (h.run[n] > n) since = n; });
         if (since >= 0 && t - h.t > GAP[i]) { h.t = t; this.kick(.6 + .4 * p, at - since * HOP / this.rate); }
-      } else if (p > least(SURE[i]) && t - h.t > GAP[i]) { h.t = t; this.hit(k, .35 + .65 * lv, at); }
+      } else if (p > least(this.surest[i]) && t - h.t > GAP[i]) { h.t = t; this.hit(k, .35 + .65 * lv, at); }
     });
   }
   beatOut() { if (this.n % 4 === 3) { this.tempo.add(this.odf, this.t); this.odf = 0; } this.tempo.work(8); }
