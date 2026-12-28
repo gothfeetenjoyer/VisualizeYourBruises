@@ -2,16 +2,16 @@
 import { S, edit, emit, on, scene } from '../state.js';
 import { button, dialog, h, icon, segments, toast, toggle } from './dom.js';
 import { lang } from '../lang.js';
-import { FORMATS, clean, mediasOf, uid } from '../model.js';
+import { FORMATS, clean, uid } from '../model.js';
 import { aspect, canvas, ear, engine, media } from '../core.js';
 import { View } from '../gfx/engine.js';
-import { BUILT_IN } from '../media.js';
 import { player } from '../player.js';
+import { own } from '../share.js';
 import { unzip, zip } from '../zip.js';
 import { keep, kept, put } from '../store.js';
 import { enter, openWindow, stagehand } from './live.js';
 
-const slug = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50) || 'projet';
+export const slug = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50) || 'projet';
 export function save(blob, name) { const a = h('a', { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
 
 // ---- a film: what is on the screen, filmed as it plays
@@ -43,7 +43,7 @@ export async function picture(clear = false, short = 2160) {
 
 // ---- a project file, to open again or to send
 export async function projectFile(p = S.project) {
-  const files = [], names = {}; for (const id of mediasOf(p)) { if (id.startsWith(BUILT_IN) || id === 'camera') continue; const m = await media.load(id).catch(() => null); if (!m) continue; for (let i = 0; !m.blob && i < 50; i++) await new Promise((r) => setTimeout(r, 40)); if (!m.blob) continue; const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/svg+xml': 'svg', 'video/mp4': 'mp4', 'video/webm': 'webm' }[m.blob.type] || 'bin'; names[id] = { file: `images/${id}.${ext}`, name: m.name, type: m.blob.type }; files.push([names[id].file, new Uint8Array(await m.blob.arrayBuffer())]); }
+  const files = [], names = {}; for (const id of own(p)) { const m = await media.load(id).catch(() => null); if (!m) continue; for (let i = 0; !m.blob && i < 50; i++) await new Promise((r) => setTimeout(r, 40)); if (!m.blob) continue; const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/svg+xml': 'svg', 'video/mp4': 'mp4', 'video/webm': 'webm' }[m.blob.type] || 'bin'; names[id] = { file: `images/${id}.${ext}`, name: m.name, type: m.blob.type }; files.push([names[id].file, new Uint8Array(await m.blob.arrayBuffer())]); }
   return zip([['projet.json', new TextEncoder().encode(JSON.stringify({ format: 'vyb', project: p, media: names }, null, 1))], ...files]);
 }
 export async function readProject(file) {

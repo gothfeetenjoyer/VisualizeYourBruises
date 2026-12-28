@@ -17,6 +17,7 @@ The home page shows what it does and lets you try it. The workshop has its own a
 - **Everything follows the sound**: kick, bass, acid, hats, clap, voices, drop, or a band you draw. Each effect says which sound it follows; touch that name to pick another.
 - **Scenes**: by hand with the keys 1 to 9, by themselves every few bars, or on the drop.
 - **On stage and out**: full screen, a separate window for a projector, a film with the sound, a picture in 4K, a project in a file.
+- **Share a project**: the whole project fits in a link that opens in the workshop, without an account; nothing is kept anywhere else. With your own pictures in it, it goes as a file.
 
 ## Choosing the sound
 

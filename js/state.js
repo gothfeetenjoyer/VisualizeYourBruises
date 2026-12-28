@@ -22,7 +22,7 @@ export function edit(fn, { key = '', quiet = false } = {}) {
   emit('dirty'); emit(quiet ? 'value' : 'edit'); return r;
 }
 function travel(from, to) {
-  if (!from.length) return false; to.push(JSON.stringify(S.project)); S.project = clean(JSON.parse(from.pop())); S.last = '';
+  if (!from.length) return false; to.push(JSON.stringify(S.project)); const { id } = S.project; S.project = clean(JSON.parse(from.pop())); S.project.id = id; S.last = ''; // its name in the browser: an example changed, then put back, is still the player's own project
   if (!layerNow()) S.layer = S.fx = null; if (!fxNow()) S.fx = null; S.wire = null; emit('dirty'); emit('edit', 'back'); return true;
 }
 export const undo = () => travel(S.past, S.future);

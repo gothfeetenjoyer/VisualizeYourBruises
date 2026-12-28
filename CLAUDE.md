@@ -92,6 +92,9 @@ other sites of the account). `main` is the site (GitHub Pages, from the branch).
 - `js/musee.js`: the museum pictures, each with its author, its year and its page. `tools/musee.py` cut and coloured them from the originals (not in the
   repository). `tools/vignettes.mjs`: the still pictures of the home page, of the README and of a shared link, drawn by the engine: again after a change to
   an example.
+- Sharing (`js/share.js`, `js/ui/share.js`), chosen by the person among four ways: one button, a link when the site has every picture of the project, a file (`.vyb`) when some are
+  the player's own. The link holds the project itself, after the `#`: nothing is stored nor sent. It leaves out what is at its default, so a default must not change without the old
+  one being kept for the links already sent: `tests/links.json`, checked by `tests/share.test.mjs`. A shared project opens like an example: the player's own once changed, or with « garder ».
 - `js/app.js`: the loop, and the quality that follows what the graphics card can do.
 - `sw.js`: the site without the network; its list of files is checked by `tests/site.mjs`: a file added goes there.
 

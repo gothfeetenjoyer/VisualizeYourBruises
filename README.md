@@ -27,6 +27,7 @@ Tout est en français et en anglais (en haut à droite). Pour partager la versio
 - **Garder tes looks** : une chaîne d'effets réglée à ton goût devient un preset à toi. Un calque entier se garde aussi, avec ses effets, pour tes autres projets.
 - **Changer de scène** : à la main avec les touches 1 à 9, toutes seules (de 4 à 64 mesures), ou au drop. Quatre passages : fondu, grain, fumée, fondre.
 - **Montrer et exporter** : plein écran, fenêtre à part, film avec le son, image en 4K, projet dans un fichier.
+- **Partager un projet** : « partager » en haut. Le projet entier tient dans un lien, qui s'ouvre dans l'atelier, sans compte ; rien n'est gardé ailleurs. S'il y a tes images dedans, il part dans un fichier, à ouvrir dans l'atelier.
 
 ## Choisir le son
 
