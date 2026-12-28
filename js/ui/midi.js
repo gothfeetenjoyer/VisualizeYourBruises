@@ -10,7 +10,7 @@ import { asIs, tr } from '../lang.js';
 import { stagehand } from './live.js';
 
 // what a button can do; the last one is for a knob or a slider
-const ACTS = [['next', 'scène suivante'], ['prev', 'scène d’avant'], ['dark', 'noir'], ['hold', 'figer l’image'], ['tap', 'taper le tempo'], ['depth', 'intensité'], ...Array.from({ length: 9 }, (_, i) => [`scene${i + 1}`, `scène ${i + 1}`])];
+const ACTS = [['next', 'scène suivante'], ['prev', 'scène d’avant'], ['dark', 'noir'], ['hold', 'pause'], ['tap', 'taper le tempo'], ['depth', 'intensité'], ...Array.from({ length: 9 }, (_, i) => [`scene${i + 1}`, `scène ${i + 1}`])];
 const RUN = { next: () => go(S.project.at + 1), prev: () => go(S.project.at - 1), dark: () => stagehand.blackout(), hold: () => stagehand.freeze(), tap: () => ear.tapNow(), depth: (v) => { wires.depth = Math.round(v * 150) / 100; emit('depth'); } };
 for (let i = 0; i < 9; i++) RUN[`scene${i + 1}`] = () => { if (i < S.project.scenes.length) go(i); };
 const USUAL = { kick: 'note 36, canal 10', bass: 'les notes graves', acid: 'les notes aiguës', air: 'notes 42 et 46, canal 10', clap: 'notes 38 et 39, canal 10', voice: 'aucune' };

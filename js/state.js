@@ -23,7 +23,7 @@ export function edit(fn, { key = '', quiet = false } = {}) {
 }
 function travel(from, to) {
   if (!from.length) return false; to.push(JSON.stringify(S.project)); S.project = clean(JSON.parse(from.pop())); S.last = '';
-  if (!layerNow()) S.layer = S.fx = null; if (!fxNow()) S.fx = null; S.wire = null; emit('dirty'); emit('edit'); return true;
+  if (!layerNow()) S.layer = S.fx = null; if (!fxNow()) S.fx = null; S.wire = null; emit('dirty'); emit('edit', 'back'); return true;
 }
 export const undo = () => travel(S.past, S.future);
 export const redo = () => travel(S.future, S.past);

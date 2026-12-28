@@ -69,6 +69,13 @@ other sites of the account). `main` is the site (GitHub Pages, from the branch).
   passages. `glsl.js`: what shaders share, the blends. `track.js`: the frames and threads. `thumbs.js`: the small pictures of the page.
 - `js/looks.js`: the presets (`look(family, id, name, …effects)`), the variants of one effect, the palettes. `mylooks.js`: the person's, and
   the whole layers they kept (in the same IndexedDB store: its version must not change, an old page in the cache would no longer open it).
+- `js/gfx/fit.js`: how a picture lies in the box of its layer (`l.fit`, `lx` and `ly`: the box may be wider or higher than the picture); `js/ui/box.js`: what the hand
+  does to that box. Both `boxOf()` and the drawing go through `boxSize()` and `pictureIn()` in `engine.js`. A place moved by hand while a sound pulls it takes the end of its
+  wire along (`carry()`): else a held bass kept the picture where it was. `js/stack.js`: presets one over the other, each effect once (`pile()`), asked for by the person.
+- Nothing the player does may look as if it had not worked: they said so ("desfois je fais quelque chose et ça ne se modifie pas"). Paused, the picture is drawn once more
+  after every change (`fresh` in `app.js`); a change made elsewhere puts the rubber or the crop away (`own` in `stage.js`), whose layer is shown plain; what cannot be done is
+  said (locked, hidden, a file that cannot be read). The journeys `pause` and `perdu` in `tests/site.mjs` hold this.
+- Pause (`stagehand.freeze`, `ear.hold`): the picture, and the sound when the page plays it (demos, a file). An input, MIDI or a tab are never cut: only the picture stops.
 - `js/model.js`: a project is plain data (scenes, layers, effects, wires); `clean()` makes safe whatever a file holds. A setting added
   gets its default there by itself; renaming or removing one needs a new `VERSION` and a passage from the old.
 - `js/state.js`: `edit(fn)` is the only way to change a project (undo, saving, redrawing hang on it). `js/ui/*`: one file a part of the

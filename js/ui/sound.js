@@ -21,7 +21,7 @@ ear.setMode(keptMode()); // before anything here says the name of a sound
 const box = document.getElementById('sound'), ROWS = ['kick', 'bass', 'acid', 'air', 'clap', 'voice'];
 const meter = h('span.meter', { 'aria-hidden': 'true' }, Array.from({ length: 10 }, () => h('i'))), label = h('span.src'), time = h('span.time'), bpm = h('span.bpm'), tap = button('taper', () => ear.tapNow(), { hint: 'Tape en rythme pour donner le tempo' }), free = button('auto', () => ear.untap(), { hint: 'Revenir au tempo entendu' });
 const source = h('button.line.source', { type: 'button', 'aria-haspopup': 'menu', onclick: () => (source.getAttribute('aria-expanded') === 'true' ? closeMenu() : openSources(source)) }, icon('usb'), label, meter, icon('down', 14));
-const freeze = iconButton('pause', 'Figer l’image (espace)', () => stagehand.freeze()), rec = iconButton('rec', 'Filmer', () => filmNow(), { solid: true, cls: 'rec' });
+const freeze = iconButton('pause', 'Pause (espace)', () => stagehand.freeze()), rec = iconButton('rec', 'Filmer', () => filmNow(), { solid: true, cls: 'rec' });
 const trails = h('canvas.trails', { width: 816, height: 252, role: 'img', 'aria-label': 'Ce que la page entend : kick, basse, acide, charleys, clap et voix' });
 const names = h('.names', null, ROWS.map((k) => h('button', { type: 'button', 'data-k': k, 'aria-haspopup': 'menu', title: `Glisse-le sur un réglage ou un effet : il suivra ${SRC[k].say}. Un clic règle comment la page l’entend.`, onclick: (e) => openSens(k, e.currentTarget) }, SRC[k].name)));
 for (const b of names.children) takes(b, () => soundInHand(b.dataset.k));
@@ -30,7 +30,7 @@ const scenes = h('.scenes');
 box.append(h('.transport', null, freeze, rec, time, source, bpm, h('span.unit', null, 'BPM'), tap, free, h('span.gap'), mode), h('.lower', null, h('.heard', null, names, trails), scenes));
 
 export async function open(src, arg) {
-  const ok = await ear.open(src, arg); if (ok && src === 'midi') setTimeout(() => { if (ear.src === 'midi' && ear.midiSays) toast(ear.midiSays, { time: 9000 }); }, 1800);
+  const ok = await ear.open(src, arg); if (ok) stagehand.freeze(false); // a sound just chosen is heard, and seen if (ok && src === 'midi') setTimeout(() => { if (ear.src === 'midi' && ear.midiSays) toast(ear.midiSays, { time: 9000 }); }, 1800);
   if (!ok && ear.error) toast(ear.error, { time: 9000 }); else if (ok && src === 'usb' && !ear.isFm1) toast(`J’écoute « ${ear.label} ». Si ce n’est pas le FM-1, choisis-le dans le menu du son.`, { time: 7000 }); return ok; }
 const ICONS = { usb: 'usb', mic: 'mic', midi: 'keys', tab: 'tab', file: 'folder', demo: 'play', mime: 'eye' };
 const listens = () => ear.src === 'usb' || ear.src === 'mic';
@@ -96,7 +96,9 @@ export function tick() {
     for (let i = 0; i < m; i++) { let v = 0, hit = 0; for (let j = 0; j < 2; j++) { const q = t[i * 2 + j]; if (q < 0) { hit = 1; v = Math.max(v, -q - 1, .9); } else v = Math.max(v, q); } const al = .35 + .6 * i / m, hh = Math.max(2, Math.min(1, v) * 34); x.fillStyle = hit ? `rgba(211,35,43,${.45 + .55 * i / m})` : `rgba(239,231,224,${al})`; x.fillRect(i * st, y - (hit ? 18 : hh / 2), hit ? 5 : 4, hit ? 36 : hh); }
   });
 }
-export const setFrozen = (on) => { freeze.replaceChildren(icon(on ? 'play' : 'pause', 18, on)); freeze.title = tr(on ? 'Remettre en mouvement (espace)' : 'Figer l’image (espace)'); freeze.setAttribute('aria-label', freeze.title); };
+let frozen = false; const sayHold = () => { freeze.title = tr(frozen ? 'Reprendre (espace)' : ear.own ? 'Pause : l’image et la musique (espace)' : 'Pause : l’image seule, le son vient d’ailleurs (espace)'); freeze.setAttribute('aria-label', tr(frozen ? 'Reprendre (espace)' : 'Pause (espace)')); };
+export const setFrozen = (on) => { frozen = on; freeze.replaceChildren(icon(on ? 'play' : 'pause', 18, on)); freeze.classList.toggle('on', on); sayHold(); };
+ear.addEventListener('change', sayHold); sayHold();
 
 // ---- the red cable between what is heard and the setting it moves
 const NS = 'http://www.w3.org/2000/svg', cable = document.createElementNS(NS, 'svg'); cable.id = 'cable'; cable.setAttribute('aria-hidden', 'true'); document.body.append(cable);

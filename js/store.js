@@ -3,9 +3,11 @@ const STORES = ['projects', 'media', 'looks', 'fonts'];
 let opening = null;
 const db = () => (opening ??= new Promise((ok, no) => {
   const q = indexedDB.open('vyb', 1); q.onupgradeneeded = () => { for (const s of STORES) if (!q.result.objectStoreNames.contains(s)) q.result.createObjectStore(s, { keyPath: 'id' }); };
-  q.onsuccess = () => { q.result.onversionchange = () => { q.result.close(); opening = null; }; ok(q.result); }; q.onerror = () => { opening = null; no(q.error); };
+  q.onsuccess = () => { q.result.onclose = () => { opening = null; }; q.result.onversionchange = () => { q.result.close(); opening = null; }; ok(q.result); }; q.onerror = () => { opening = null; no(q.error); };
 }));
-const run = async (store, mode, fn) => { const d = await db(); return new Promise((ok, no) => { const t = d.transaction(store, mode), q = fn(t.objectStore(store)); t.oncomplete = () => ok(q?.result); t.onerror = t.onabort = () => no(t.error); }); };
+// the browser may have closed it meanwhile (a computer that slept, a disk short of room): opened again, once
+const start = async (store, mode) => { try { return (await db()).transaction(store, mode); } catch (e) { if (e?.name !== 'InvalidStateError') throw e; opening = null; return (await db()).transaction(store, mode); } };
+const run = async (store, mode, fn) => { const t = await start(store, mode); return new Promise((ok, no) => { const q = fn(t.objectStore(store)); t.oncomplete = () => ok(q?.result); t.onerror = t.onabort = () => no(t.error); }); };
 
 export const put = (store, v) => run(store, 'readwrite', (s) => s.put(v));
 export const get = (store, id) => run(store, 'readonly', (s) => s.get(id));

@@ -16,7 +16,9 @@ Tout est en français et en anglais (en haut à droite). Pour partager la versio
 
 - **Poser une image** : glisse un fichier sur la page (photo, dessin, GIF, vidéo), colle-la, ou filme avec la caméra. On peut enlever le fond, gommer, recadrer, dessiner, écrire des mots.
 - **Changer d'image sans rien refaire** : « remplacer », dans les trois points d'un calque, ou un fichier posé sur ce calque. Ses effets, ses réglages et sa place restent.
+- **L'agrandir comme tu veux** : par un coin elle garde sa forme, par un côté elle change seulement de largeur ou de hauteur. Dans ses réglages, « remplissage » dit comment elle tient dans son cadre : remplir (sans la déformer), adapter (la photo entière), étirer ou mosaïque.
 - **Choisir un look** : 43 presets d'effets tout prêts, rangés par ambiance. Ils sont montrés sur ton image avant que tu choisisses.
+- **Empiler** : la fenêtre des effets reste ouverte, chaque effet ou preset touché s'ajoute aux autres, touché encore il s'en va. Quand deux presets ont le même effet, il n'y est qu'une fois, avec le plus fort des deux réglages.
 - **Aller plus loin** : 43 effets à empiler, 13 motifs sans image, 11 fusions, et presque tous les réglages se branchent sur le son (kick, basse, acide, charley, clap, voix, drop, ou une bande que tu dessines).
 - **Choisir à quoi chaque effet réagit** : à côté de son nom, l'effet dit quel son il suit. Touche ce nom pour en prendre un autre.
 - **Choisir ta musique** : un mode techno pour la hardtek et le FM-1, un mode trap pour la trap, le rap et les chansons.
@@ -74,7 +76,7 @@ Pour un projecteur ou un deuxième écran, prends plutôt « fenêtre à part »
 
 **Une autre machine ou un logiciel.** La page suit ses notes et son horloge MIDI. Elle devine qui est le kick, la basse et la mélodie. Si elle se trompe : menu du son, « régler le MIDI », « apprendre », puis joue la note. Pour LILY, mets son MIDI sur « sortie ».
 
-**Un contrôleur pour piloter l'image**, avec n'importe quel son : menu du son, « contrôleur MIDI », allume-le, puis « apprendre » et touche le bouton. On peut changer de scène, faire le noir, figer l'image, taper le tempo et régler l'intensité. Un bouton peut aussi tirer un réglage : dans ce que suit le réglage, choisis « bouton MIDI ». Choisir un autre son éteint le contrôleur.
+**Un contrôleur pour piloter l'image**, avec n'importe quel son : menu du son, « contrôleur MIDI », allume-le, puis « apprendre » et touche le bouton. On peut changer de scène, faire le noir, mettre en pause, taper le tempo et régler l'intensité. Un bouton peut aussi tirer un réglage : dans ce que suit le réglage, choisis « bouton MIDI ». Choisir un autre son éteint le contrôleur.
 
 Chrome et Edge connaissent le MIDI, Firefox aussi sur ordinateur. Safari, non.
 
@@ -190,7 +192,7 @@ Dix-sept minutes de trap, rap, drill, phonk, pop, rock, reggaeton, drum and bass
 | 1 à 9 | aller à une scène |
 | P | en scène : l'image seule, en plein écran |
 | N | noir |
-| espace | figer l'image |
+| espace | pause : l'image, et la musique si c'est la page qui la joue |
 | T | taper le tempo |
 | R | filmer, arrêter |
 | C, E | ajouter un calque, un effet |

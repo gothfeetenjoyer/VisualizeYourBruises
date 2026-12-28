@@ -4,7 +4,7 @@ import { ask, button, dialog, h, icon, iconButton, menu, segments, toast } from 
 import { asIs, tr } from '../lang.js';
 import { EFFECTS, FAMILIES, LIST } from '../gfx/effects.js';
 import { MOTIF_LIST } from '../gfx/motifs.js';
-import { copyOf, effect, layer } from '../model.js';
+import { MANY, copyOf, effect, layer } from '../model.js';
 import { FAMS, LOOKS } from '../looks.js';
 import { aspect, engine, layerPicture, media, thumbs, toneOf } from '../core.js';
 import { pickFiles, takeFiles } from './files.js';
@@ -13,6 +13,7 @@ import { setTool } from './stage.js';
 import { canvasOf } from '../media.js';
 import { MUSEUM } from '../musee.js';
 import * as looks from '../mylooks.js';
+import { pile } from '../stack.js';
 import { all as allOf } from '../store.js';
 
 // where a new layer goes: over the selected one
@@ -35,7 +36,7 @@ export async function addLayer() {
 }
 
 /* ---------- an effect, or a look ---------- */
-let tab = 'looks', where = 'replace';
+let tab = 'looks', where = 'add';
 export function addEffect(first = tab) {
   let l = layerNow(); if (!l) return toast('Choisis d’abord un calque.'); tab = first;
   const tone = toneOf(l), A = aspect(), W = 292, H = 168, zoom = Math.max(1, A < 1.4 ? 1.4 : 1); let find = '';
@@ -43,20 +44,34 @@ export function addEffect(first = tab) {
   const base = (v) => { const a = v.w / v.h; if (l.type === 'all') { const i = scene().layers.indexOf(l); return engine.scene(v, { ...scene(), layers: scene().layers.slice(0, i) }, a); } const s = l.type === 'motif' || !['image', 'draw', 'video', 'camera'].includes(l.type) ? l : { ...l, p: { ...l.p, taille: Math.min(1.35, Math.max(l.p.taille, .9)) * zoom, x: 0, y: 0 }, repeat: 0 }; return engine.layer(v, s, a); };
   const under = (v, fx) => { const pic = engine.chain(v, fx, base(v)); return scene().bg ? engine.lay(v, pic, scene().bg) : pic; };
   const live = (key, fx) => thumbs.of('e:' + l.id + key, W, H, (v) => under(v, fx), { rate: 12, boost: 1.7 });
-  const add = (fx, whole) => { d.close(); edit(() => { l = layerNow(); if (whole && where === 'replace') l.fx = fx; else l.fx.push(...fx); S.fx = whole ? null : fx.at(-1).id; }); if (whole) toast('Look posé. Chaque effet se règle dans les calques.', { act: () => import('../state.js').then((m) => m.undo()), name: 'annuler' }); };
+  // the pile: what the layer had, and what is chosen here, put over it. Every choice is on the picture at once; touched again, it goes
+  // bare: a choice took the place of what the layer had; that comes back when the choice is taken off
+  let base0 = l.fx, picks = [], bare = false; const has = (type) => l.fx.some((f) => f.type === type);
+  function lay() {
+    if (!picks.length) bare = false; const { fx, full } = pile(bare ? [] : base0, picks), one = picks.length === 1 && picks[0].fx.length === 1 ? picks[0].fx[0].type : null; if (full) { toast(`${MANY} effets au plus sur un calque.`); picks.pop(); return lay(); }
+    edit(() => { l = layerNow() || l; l.fx = fx; S.fx = (one && fx.find((f) => f.type === one)?.id) || null; S.wire = null; }); say();
+  }
+  const pick = (key, fx) => { const i = picks.findIndex((k) => k.key === key); if (i >= 0) picks.splice(i, 1); else { if (where === 'replace') { picks = []; bare = true; } picks.push({ key, fx }); } lay(); };
+  // of the base, those that say yes to mine(); of the choices, the effects of this kind
+  const drop = (type, mine, theirs = true) => { if (!bare) base0 = base0.filter((f) => !mine(f)); if (theirs) picks = picks.map((k) => ({ ...k, fx: k.fx.filter((f) => f.type !== type) })).filter((k) => k.fx.length); lay(); };
+  const dropKind = (type) => drop(type, (f) => f.type === type), dropOne = (f) => drop(f.type, (x) => x.id === f.id, l.fx.findLast((x) => x.type === f.type) === f);
   const cells = h('.cells.seven'), tabs = h('.tabs', { role: 'tablist' }), search = h('input', { type: 'search', placeholder: 'chercher', 'aria-label': 'Chercher un effet', oninput: () => { find = search.value.trim().toLowerCase(); show(); } }), mode = h('.mode');
   const plain = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), match = (s) => !find || plain(s).includes(plain(find));
   function show() {
     const T = [['looks', `presets, ${LOOKS.length}`], ['tous', `effets, ${LIST.length}`], ...FAMILIES.map((f) => [f, f]), ['mine', 'mes looks']]; tabs.replaceChildren(...T.map(([k, n]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(k === tab && !find), onclick: () => { tab = k; find = search.value = ''; show(); } }, n)));
-    const looksHere = tab === 'looks' || tab === 'mine' || find; mode.replaceChildren(...(looksHere && l.fx.length ? [h('span', null, 'les effets déjà là'), segments([['replace', 'remplacés'], ['add', 'gardés']], where, (v) => { where = v; }, { label: 'Effets déjà là' })] : [])); cells.replaceChildren(); cells.className = 'cells ' + (tab === 'looks' && !find ? 'six' : 'seven');
-    const oneFx = (e) => { const f = effect(e.id, {}, null, tone); return cell(e.name, live('x' + e.id, [f]), () => add([effect(e.id, {}, null, tone)]), { title: e.warn || '' }); }, oneLook = (k) => { const fx = k.make(tone); return cell(k.name, live('k' + k.id, fx), () => add(k.make(tone), true), { title: asIs(fx.map((f) => tr(EFFECTS[f.type].name)).join(', ')) }); };
-    const mineCell = (m) => { const c = cell(asIs(m.name), live('u' + m.id, looks.wear(m.fx)), () => add(looks.wear(m.fx), m.fx.length > 1), { title: asIs(m.fx.map((f) => tr(EFFECTS[f.type].name)).join(', ')) }); return h('.own', null, c, iconButton('x', `Supprimer ${m.name}`, () => ask('supprimer ce look', `« ${m.name} » disparaît de tes looks. Les projets qui l’utilisent ne changent pas.`, 'supprimer', async () => { await looks.remove(m.id); show(); }, { danger: true }))); };
+    mode.replaceChildren(segments([['add', 'empiler'], ['replace', 'remplacer']], where, (v) => { where = v; }, { label: 'Ce que fait un choix' })); cells.replaceChildren(); cells.className = 'cells ' + (tab === 'looks' && !find ? 'six' : 'seven');
+    const oneFx = (e) => { const f = effect(e.id, {}, null, tone); return cell(e.name, live('x' + e.id, [f]), () => (has(e.id) ? dropKind(e.id) : pick('x' + e.id, [effect(e.id, {}, null, tone)])), { title: e.warn || '', 'data-type': e.id }); }, oneLook = (k) => { const fx = k.make(tone); return cell(k.name, live('k' + k.id, fx), () => pick('k' + k.id, k.make(tone)), { 'data-key': 'k' + k.id, title: asIs(fx.map((f) => tr(EFFECTS[f.type].name)).join(', ')) }); };
+    const mineCell = (m) => { const c = cell(asIs(m.name), live('u' + m.id, looks.wear(m.fx)), () => pick('u' + m.id, looks.wear(m.fx)), { 'data-key': 'u' + m.id, title: asIs(m.fx.map((f) => tr(EFFECTS[f.type].name)).join(', ')) }); return h('.own', null, c, iconButton('x', `Supprimer ${m.name}`, () => ask('supprimer ce look', `« ${m.name} » disparaît de tes looks. Les projets qui l’utilisent ne changent pas.`, 'supprimer', async () => { await looks.remove(m.id); show(); }, { danger: true }))); };
     if (find) cells.append(...LOOKS.filter((k) => match([k.name, k.fam].flatMap((s) => [s, tr(s)]).join(' '))).map(oneLook), ...LIST.filter((e) => match([e.name, e.fam].flatMap((s) => [s, tr(s)]).join(' '))).map(oneFx), ...looks.mine.filter((m) => match(m.name)).map(mineCell));
     else if (tab === 'looks') for (const f of FAMS) cells.append(h('h3', null, f), ...LOOKS.filter((k) => k.fam === f).map(oneLook));
     else if (tab === 'mine') cells.append(...looks.mine.map(mineCell)); else cells.append(...LIST.filter((e) => tab === 'tous' || e.fam === tab).map(oneFx));
-    if (!cells.children.length) cells.append(h('p.empty', null, tab === 'mine' && !find ? 'Règle un effet, puis touche « garder ce look » : il t’attend ici pour tous tes projets.' : 'Rien de ce nom.')); thumbs.clear();
+    if (!cells.children.length) cells.append(h('p.empty', null, tab === 'mine' && !find ? 'Règle un effet, puis touche « garder ce look » : il t’attend ici pour tous tes projets.' : 'Rien de ce nom.')); thumbs.clear(); mark();
   }
-  const d = dialog('ajouter un effet', [h('.bar', null, tabs, mode), cells], { cls: 'wide', head: h('label.search', null, icon('search'), search), onclose: () => thumbs.clear() }); show();
+  // what is on the layer now: on its picture, by name, and marked in the list
+  const names = h('.chips'), clear = button('tout enlever', () => { base0 = []; picks = []; lay(); }), whole = A > 1.4 ? [128, 72] : [Math.round(84 * A), 84], foot = h('.pile', null, h('span.pic', null, thumbs.of('pile:' + l.id, whole[0] * 2, whole[1] * 2, (v) => under(v, l.fx), { rate: 20, boost: 1.4 })), names, clear, button('c’est bon', () => d.close(), { cls: 'red' }));
+  function mark() { for (const c of cells.querySelectorAll('.cell')) c.setAttribute('aria-pressed', String(c.dataset.type ? has(c.dataset.type) : picks.some((k) => k.key === c.dataset.key))); }
+  function say() { clear.disabled = !l.fx.length; names.replaceChildren(...(l.fx.length ? l.fx.map((f) => h('button.b.line', { type: 'button', title: `Enlever ${EFFECTS[f.type].name}`, onclick: () => dropOne(f) }, EFFECTS[f.type].name, icon('x', 14))) : [h('p.empty', null, 'Touche des effets ou des presets : ils s’empilent.')])); mark(); }
+  const d = dialog('ajouter des effets', [h('.bar', null, tabs, mode), cells], { cls: 'wide', head: h('label.search', null, icon('search'), search), onclose: () => thumbs.clear() }); d.append(foot); say(); show();
   // writing anywhere in the window looks for an effect
   d.addEventListener('keydown', (e) => { if (e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey && !e.altKey && document.activeElement !== search) search.focus(); });
 }

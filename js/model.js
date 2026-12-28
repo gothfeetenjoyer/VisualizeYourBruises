@@ -1,6 +1,7 @@
 // What a project is made of: scenes, layers, their settings. Plain data, saved as it is.
 import { BLENDS } from './gfx/glsl.js';
 import { EFFECTS, cols, defaults, flag, num, pick, text } from './gfx/effects.js';
+import { FITS } from './gfx/fit.js';
 import { MOTIFS } from './gfx/motifs.js';
 import { wire } from './audio/wires.js';
 import { tr } from './lang.js';
@@ -17,7 +18,7 @@ export const REPEATS = ['une fois', 'en ronde', 'en grille', 'en pluie', 'en fil
 export const FONTS = [['Familjen Grotesk', 'simple'], ['Federo', 'art nouveau'], ['Bagel Fat One', 'tout rond'], ['Rubik Wet Paint', 'peinture fraîche'], ['Anton', 'affiche'], ['UnifrakturCook', 'gothique'], ['Rubik Glitch', 'cassé'], ['Special Elite', 'machine à écrire'], ['DotGothic16', 'pixels'], ['Reenie Beanie', 'stylo'], ['Playfair Display', 'magazine'], ['Butcherman', 'boucherie']];
 
 // the settings every layer has, by tab
-export const PLACE = [num('taille', 'taille', .02, 6, 1, '%', 2.2), num('x', 'gauche, droite', -1.5, 1.5, 0, '%'), num('y', 'haut, bas', -1.5, 1.5, 0, '%'), num('rot', 'rotation', -180, 180, 0, '°'), num('op', 'opacité', 0, 1, 1, '%'), num('contour', 'contour', 0, 60, 0, 'px', 1.6)];
+export const PLACE = [num('taille', 'taille', .02, 6, 1, '%', 2.2), num('lx', 'largeur', .05, 8, 1, '%', 2.2), num('ly', 'hauteur', .05, 8, 1, '%', 2.2), num('x', 'gauche, droite', -1.5, 1.5, 0, '%'), num('y', 'haut, bas', -1.5, 1.5, 0, '%'), num('rot', 'rotation', -180, 180, 0, '°'), num('op', 'opacité', 0, 1, 1, '%'), num('contour', 'contour', 0, 60, 0, 'px', 1.6)];
 export const COLOUR = [num('lum', 'lumière', -.6, .6, 0, '%'), num('con', 'contraste', 0, 3, 1, 'x'), num('sat', 'saturation', 0, 3, 1, 'x'), num('tin', 'teinte', -180, 180, 0, '°')];
 export const MOVE = [num('mf', 'force', 0, 3, 1, '%'), num('mv', 'vitesse', .125, 4, 1, 'x', 2)];
 export const REPEAT = [num('rn', 'copies', 1, 40, 8, ''), num('re', 'écart', .1, 3, 1, '%'), num('rv', 'défile', -4, 4, .5, 'x'), flag('rd', 'tourner les copies', false), flag('rc', 'garder celle du milieu', true)];
@@ -39,7 +40,7 @@ export const copyOf = (l) => { const c = clone(l); c.id = uid(); c.fx.forEach((f
 export function replaced(l, type, media, more = []) {
   const n = layer(type, { ...Object.fromEntries(['id', 'name', 'on', 'blend', 'move', 'repeat', 'ink', 'fx'].map((k) => [k, l[k]])), media, more });
   for (const { k } of LAYER_P) { n.p[k] = l.p[k]; if (l.w[k]) n.w[k] = l.w[k]; }
-  if (l.suite) n.suite = l.suite; for (const k of ['mirror', 'lock']) if (l[k]) n[k] = true; return n;
+  if (l.suite) n.suite = l.suite; if (l.fit) n.fit = l.fit; for (const k of ['mirror', 'lock']) if (l[k]) n[k] = true; return n;
 }
 // tone: 'bright' or 'dark', the picture it is put on
 export function effect(type, p = {}, w = null, tone = '') { const d = EFFECTS[type]; return { id: uid(), type, on: true, p: { ...defaults(d), ...d[tone], ...p }, w: clone(w || d.w), mel: 1, zone: 0 }; }
@@ -67,7 +68,7 @@ export function cleanLayer(l) {
   if (!l || !KINDS[l.type] || (l.type === 'motif' && !MOTIFS[l.motif])) return null;
   const b = layer(l.type, l.type === 'motif' ? { motif: l.motif } : {}), defs = defsOf(b); b.id = S(l.id, b.id, 24); b.name = S(l.name, b.name); b.on = l.on !== false; b.p = settings(l.p, defs); b.w = wires(l.w, defs); b.blend = Math.min(BLENDS.length - 1, Math.max(0, Math.round(+l.blend) || 0)); b.move = Math.min(MOVES.length - 1, Math.max(0, Math.round(+l.move) || 0)); b.repeat = Math.min(REPEATS.length - 1, Math.max(0, Math.round(+l.repeat) || 0)); if (HEX.test(l.ink)) b.ink = l.ink; if (l.lock) b.lock = true; b.fx = cleanFx(l.fx);
   if (l.type === 'word') { b.text = S(l.text, '', 300); b.font = S(l.font, b.font, 60); b.cols = Array.isArray(l.cols) && l.cols.length && l.cols.every((x) => HEX.test(x)) ? l.cols.slice(0, 5) : b.cols; b.next = (Array.isArray(l.next) ? l.next : []).filter((x) => typeof x === 'string').map((x) => x.slice(0, 300)).slice(0, 40); b.suite = suite(l.suite); }
-  if ('media' in b) { b.media = S(l.media, null, 60); b.more = (Array.isArray(l.more) ? l.more : []).filter((x) => typeof x === 'string').slice(0, 200); b.suite = suite(l.suite); b.cut = S(l.cut, null, 60); if (l.reach >= 0 && l.reach <= 1) b.reach = +l.reach; if (l.mirror) b.mirror = true; if (Array.isArray(l.crop) && l.crop.length === 4 && l.crop.every((x) => x >= 0 && x <= 1) && l.crop[2] - l.crop[0] > .02 && l.crop[3] - l.crop[1] > .02) b.crop = l.crop.map(Number); }
+  if ('media' in b) { b.media = S(l.media, null, 60); b.more = (Array.isArray(l.more) ? l.more : []).filter((x) => typeof x === 'string').slice(0, 200); b.suite = suite(l.suite); b.cut = S(l.cut, null, 60); if (l.reach >= 0 && l.reach <= 1) b.reach = +l.reach; if (l.mirror) b.mirror = true; if (FITS[l.fit] && l.fit) b.fit = +l.fit; if (Array.isArray(l.crop) && l.crop.length === 4 && l.crop.every((x) => x >= 0 && x <= 1) && l.crop[2] - l.crop[0] > .02 && l.crop[3] - l.crop[1] > .02) b.crop = l.crop.map(Number); }
   return b;
 }
 export function clean(j) {

@@ -12,8 +12,8 @@ The home page shows what it does and lets you try it. The workshop has its own a
 
 ## What it does
 
-- **Any picture**: drop a photo, a drawing, a GIF or a video on the page, paste it, or film with the camera. Remove the background, erase, crop, draw, write words.
-- **A look in one click**: 43 presets, shown on your own picture before you choose. Then 43 effects to stack, 13 motifs without any picture, 11 blends.
+- **Any picture**: drop a photo, a drawing, a GIF or a video on the page, paste it, or film with the camera. Remove the background, erase, crop, draw, write words. Pull a corner to scale it, a side to change only its width or its height; it fills its frame, fits in it, stretches or repeats.
+- **A look in one click**: 43 presets, shown on your own picture before you choose. Stack as many as you like: an effect that is in two of them is there only once. Then 43 single effects, 13 motifs without any picture, 11 blends.
 - **Everything follows the sound**: kick, bass, acid, hats, clap, voices, drop, or a band you draw. Each effect says which sound it follows; touch that name to pick another.
 - **Scenes**: by hand with the keys 1 to 9, by themselves every few bars, or on the drop.
 - **On stage and out**: full screen, a separate window for a projector, a film with the sound, a picture in 4K, a project in a file.

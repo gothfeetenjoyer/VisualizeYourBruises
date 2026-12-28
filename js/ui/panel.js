@@ -17,6 +17,8 @@ import * as looks from '../mylooks.js';
 import { pickFiles } from './files.js';
 import { lockNow } from './layers.js';
 import { cutNow, setTool } from './stage.js';
+import { carry, isPicture, setFit, setFormat, sided } from './box.js';
+import { FITS } from '../gfx/fit.js';
 import { knobRow } from './midi.js';
 
 const box = document.getElementById('panel');
@@ -55,10 +57,10 @@ const every = (l) => [select('change', EVERY, `${l.suite.src}:${l.suite.every}`,
 
 export function fit(l, how) {
   const A = aspect(), m = media.get(l.media), c = l.crop || [0, 0, 1, 1], r = m ? m.w * (c[2] - c[0]) / (m.h * (c[3] - c[1])) : A;
-  edit(() => { Object.assign(l.p, { x: 0, y: 0, rot: 0 }); if (how === 'fill' && l.type !== 'word') l.p.taille = r > A ? r / A : A / r; else if (how === 'in') l.p.taille = 1; });
+  edit(() => { const p = { ...l.p }, w = clone(l.w); Object.assign(l.p, { x: 0, y: 0, rot: 0 }); if (how) Object.assign(l.p, { lx: 1, ly: 1, taille: how === 'fill' && l.type !== 'word' ? (r > A ? r / A : A / r) : 1 }); carry(l, p, w); });
 }
 function tools(l) {
-  const pic = ['image', 'video', 'camera', 'draw'].includes(l.type), t = (name) => (S.tool === name ? 'on' : '');
+  const pic = isPicture(l), t = (name) => (S.tool === name ? 'on' : '');
   return h('.tools', null,
     l.type === 'draw' && iconButton('pen', 'Dessiner', () => setTool(S.tool === 'draw' ? 'move' : 'draw'), { cls: t('draw') }),
     pic && l.type !== 'draw' && iconButton('erase', 'Gommer', () => setTool(S.tool === 'erase' ? 'move' : 'erase'), { cls: t('erase') }),
@@ -76,8 +78,10 @@ function layerTab(l, tab) {
   if (l.type === 'all') return [h('p.note', null, 'Les effets de ce calque passent sur tout ce qui est en dessous.'), select('fusion', list(BLENDS), l.blend, (v) => edit(() => { l.blend = v; })), settings(l, PLACE.filter((d) => d.k === 'op'))];
   const pic = l.type === 'image' && l.media && !media.get(l.media)?.moving;
   return [pic && toggle('enlever le fond', !!l.cut, (v) => cutNow(l, v)), pic && l.cut && l.reach !== undefined && reachRow(l),
-    select('fusion', list(BLENDS), l.blend, (v) => edit(() => { l.blend = v; })), settings(l, PLACE.filter((d) => d.k !== 'contour' || l.type !== 'motif')), l.type !== 'motif' && l.p.contour > 0 && inkRow(l)];
+    select('fusion', list(BLENDS), l.blend, (v) => edit(() => { l.blend = v; })), isPicture(l) && select('remplissage', FITS.map((n, i) => [i, n, FIT_SAYS[i]]), l.fit || 0, (v) => setFit(l, v)),
+    settings(l, PLACE.filter((d) => (d.k === 'lx' || d.k === 'ly' ? sided(l) : d.k !== 'contour' || l.type !== 'motif'))), l.type !== 'motif' && l.p.contour > 0 && inkRow(l)];
 }
+const FIT_SAYS = ['tout le cadre, sans déformer', 'la photo entière', 'déformée', 'répétée'];
 const inkRow = (l) => { const i = h('input', { type: 'color', value: l.ink, 'aria-label': 'Couleur du contour', oninput: () => { chip.style.background = i.value; edit(() => { l.ink = i.value; }, { key: 'ink', quiet: true }); } }), chip = h('label.chip', { style: { background: l.ink } }, i); return h('.cols', null, h('span.n', null, 'couleur du contour'), chip); };
 const reachRow = (l) => corde({ def: { k: 'reach', n: 'jusqu’où enlever', min: 0, max: 1, d: .3, u: '%', c: 1 }, get: () => l.reach, set: (v) => { l.reach = v; }, done: () => cutNow(l, true, l.reach) });
 
@@ -94,10 +98,12 @@ function series(l) {
 }
 export function mini(id, w = 84, hh = 56, fill = false) { const c = h('canvas', { width: w, height: hh }), draw = () => { const m = media.get(id); if (!m) return; const k = Math[fill && !m.clear ? 'max' : 'min'](w / m.w, hh / m.h), x = c.getContext('2d'); x.clearRect(0, 0, w, hh); try { x.drawImage(m.source, (w - m.w * k) / 2, (hh - m.h * k) / 2, m.w * k, m.h * k); } catch { /* not ready */ } }; draw(); if (!media.all.has(id)) media.addEventListener('ready', function f(e) { if (e.detail === id) { media.removeEventListener('ready', f); draw(); } }); return c; }
 
+// what is hidden can be set too, but nothing of it is seen: said, with the way to show it
+const hidden = (o, what) => !o.on && h('.note.hid', null, what, button('montrer', () => edit(() => { o.on = true; }), { cls: 'line' }));
 function layerPanel(l) {
   const tabs = tabsOf(l); if (!tabs.includes(S.tab)) S.tab = tabs[0];
-  return [h('header', null, h('h2', { title: 'Double-clic pour renommer', ondblclick: () => prompt('renommer le calque', l.name, 'renommer', (v) => edit(() => { l.name = v; })) }, asIs(l.name)), tools(l)), tabs.length > 1 && segments(tabs.map((t) => [t, t]), S.tab, (t) => { S.tab = t; render(); }, { label: 'Réglages' }), h('.scroll', null, layerTab(l, S.tab)),
-    h('footer', null, button('remettre à zéro', () => edit(() => { const d = { p: defsOf(l) }; if (S.tab === 'calque') for (const q of PLACE) { l.p[q.k] = q.d; delete l.w[q.k]; } else if (S.tab === 'couleurs') for (const q of COLOUR) { l.p[q.k] = q.d; delete l.w[q.k]; } else if (S.tab === 'mouvement') { l.move = l.repeat = 0; for (const q of [...MOVE, ...REPEAT]) { l.p[q.k] = q.d; delete l.w[q.k]; } } else { const all = defaults(d); for (const q of S.tab === 'mot' ? WORD : MOTIFS[l.motif].p) { l.p[q.k] = all[q.k]; delete l.w[q.k]; } if (l.type === 'motif') Object.assign(l.w, clone(MOTIFS[l.motif].w)); } })), l.fx.length > 0 && button('garder ses effets', () => keepLook(l.name, l.fx), { cls: 'line' }))];
+  return [h('header', null, h('h2', { title: 'Double-clic pour renommer', ondblclick: () => prompt('renommer le calque', l.name, 'renommer', (v) => edit(() => { l.name = v; })) }, asIs(l.name)), tools(l)), tabs.length > 1 && segments(tabs.map((t) => [t, t]), S.tab, (t) => { S.tab = t; render(); }, { label: 'Réglages' }), h('.scroll', null, hidden(l, 'Ce calque est caché.'), layerTab(l, S.tab)),
+    h('footer', null, button('remettre à zéro', () => edit(() => { const d = { p: defsOf(l) }; if (S.tab === 'calque') { delete l.fit; for (const q of PLACE) { l.p[q.k] = q.d; delete l.w[q.k]; } } else if (S.tab === 'couleurs') for (const q of COLOUR) { l.p[q.k] = q.d; delete l.w[q.k]; } else if (S.tab === 'mouvement') { l.move = l.repeat = 0; for (const q of [...MOVE, ...REPEAT]) { l.p[q.k] = q.d; delete l.w[q.k]; } } else { const all = defaults(d); for (const q of S.tab === 'mot' ? WORD : MOTIFS[l.motif].p) { l.p[q.k] = all[q.k]; delete l.w[q.k]; } if (l.type === 'motif') Object.assign(l.w, clone(MOTIFS[l.motif].w)); } })), l.fx.length > 0 && button('garder ses effets', () => keepLook(l.name, l.fx), { cls: 'line' }))];
 }
 export const keepLook = (name, fx) => prompt('garder ce look', name, 'garder', async (v) => { await looks.add(v, fx); toast(`« ${v} » est dans tes looks`); });
 
@@ -108,7 +114,7 @@ function fxPanel(l, f) {
   const now = choices.find(([k], i) => { if (!i) return JSON.stringify(f.p) === JSON.stringify(defaults(d)); const v = (VARIANTS[f.type] || [])[i - 1]; return v ? JSON.stringify(f.p) === JSON.stringify({ ...defaults(d), ...v[1] }) : false; });
   const some = [select('look', now ? choices : [['?', 'à toi'], ...choices], now ? now[0] : '?', (k) => choices.find((c) => c[0] === k)?.[2]())];
   const mel = corde({ def: { k: 'mel', n: 'mélange', min: 0, max: 1, d: 1, u: '%', c: 1 }, get: () => f.mel, set: (v) => edit(() => { f.mel = v; }, { key: f.id + 'mel', quiet: true }) });
-  return [h('header', null, h('h2', null, d.name)), h('.scroll', null, d.warn && h('p.note', null, d.warn), some, board(f, strings), settings(f, d.p.filter((q) => q.t === 'pick')), settings(f, d.p.filter((q) => q.t !== 'pick')), select('agit', list(ZONES), f.zone, (v) => edit(() => { f.zone = v; }, { quiet: true })), mel),
+  return [h('header', null, h('h2', null, d.name)), h('.scroll', null, hidden(l, 'Ce calque est caché.') || hidden(f, 'Cet effet est éteint.'), d.warn && h('p.note', null, d.warn), some, board(f, strings), settings(f, d.p.filter((q) => q.t === 'pick')), settings(f, d.p.filter((q) => q.t !== 'pick')), select('agit', list(ZONES), f.zone, (v) => edit(() => { f.zone = v; }, { quiet: true })), mel),
     h('footer', null, button('remettre à zéro', () => put(['', {}])), button('garder ce look', () => keepLook(tr(d.name), [f]), { cls: 'line' }))];
 }
 
@@ -142,7 +148,7 @@ export function closeWire() { if (!S.wire) return false; S.wire = null; render()
 export function render() {
   if (!S.project) return; const l = layerNow(), f = fxNow(), o = f || l, at = box.querySelector('.scroll')?.scrollTop || 0, was = box.dataset.for, now = `${S.layer}${S.fx}${S.tab}${S.wire?.k}`;
   strings = []; heard = null; let body;
-  if (!l) body = [h('header', null, h('h2', null, asIs(scene().name))), h('p.note', null, 'Choisis un calque à gauche, ou pose une image n’importe où sur la page.'), select('format', Object.keys(FORMATS).map((k) => [k, k]), S.project.format, (v) => edit((p) => { p.format = v; }))];
+  if (!l) body = [h('header', null, h('h2', null, asIs(scene().name))), h('p.note', null, 'Choisis un calque à gauche, ou pose une image n’importe où sur la page.'), select('format', Object.keys(FORMATS).map((k) => [k, k]), S.project.format, setFormat)];
   else { const d = S.wire && o.id === S.wire.id && defsNow().find((x) => x.k === S.wire.k); if (d && o.w[d.k]) body = wirePanel(o, d); else { S.wire = null; body = f ? fxPanel(l, f) : layerPanel(l); } }
   box.replaceChildren(...body.filter(Boolean)); box.dataset.for = now; const s = box.querySelector('.scroll'); if (s && was === now) s.scrollTop = at;
 }

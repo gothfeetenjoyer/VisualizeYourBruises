@@ -1,5 +1,5 @@
 // Showing and keeping: the window apart, full screen, a film with its sound, a picture, a project file.
-import { S, edit, emit, scene } from '../state.js';
+import { S, edit, emit, on, scene } from '../state.js';
 import { button, dialog, h, icon, segments, toast, toggle } from './dom.js';
 import { lang } from '../lang.js';
 import { FORMATS, clean, mediasOf, uid } from '../model.js';
@@ -9,7 +9,7 @@ import { BUILT_IN } from '../media.js';
 import { player } from '../player.js';
 import { unzip, zip } from '../zip.js';
 import { keep, kept, put } from '../store.js';
-import { enter, openWindow } from './live.js';
+import { enter, openWindow, stagehand } from './live.js';
 
 const slug = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50) || 'projet';
 export function save(blob, name) { const a = h('a', { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
@@ -21,15 +21,17 @@ const KIND = () => ['video/mp4;codecs=avc1.640033,mp4a.40.2', 'video/mp4;codecs=
 // bars: how many, from the next bar line; 0: until it is stopped by hand
 export function filmNow(bars = 0) {
   if (film.on) return stopFilm(); const type = KIND(); if (!type || !canvas.captureStream) return toast('Ce navigateur ne sait pas filmer une page. Chrome ou Edge le font.');
-  film.on = true; film.time = 0; film.bars = bars; film.wait = bars > 0; film.type = type; emit('quality'); setTimeout(() => { if (!film.on) return; if (!film.wait) roll(); }, 120); toast(bars ? `Je filme ${bars} mesures, à partir de la prochaine.` : 'Je filme. Retouche le point rouge pour finir.');
+  if (stagehand.hold) stagehand.freeze(false); film.on = true; film.held = 0; film.time = 0; film.bars = bars; film.wait = bars > 0; film.type = type; emit('quality'); setTimeout(() => { if (!film.on) return; if (!film.wait) roll(); }, 120); toast(bars ? `Je filme ${bars} mesures, à partir de la prochaine.` : 'Je filme. Retouche le point rouge pour finir.');
 }
 function roll() {
   const st = canvas.captureStream(film.fps), a = film.sound && ear.audioTrack(); if (a) st.addTrack(a); const parts = [], { width: w, height: hh } = canvas; film.wait = false; film.t0 = performance.now(); film.beat = player.beat;
   recorder = new MediaRecorder(st, { mimeType: film.type, videoBitsPerSecond: Math.min(6e7, w * hh * film.fps * .14), audioBitsPerSecond: 256000 }); recorder.ondataavailable = (e) => e.data.size && parts.push(e.data);
   recorder.onstop = () => { st.getTracks().forEach((t) => t.stop()); const b = new Blob(parts, { type: film.type.split(';')[0] }); save(b, `${slug(S.project.name)}.${film.type.includes('mp4') ? 'mp4' : 'webm'}`); toast(`Film gardé, ${(b.size / 1e6).toFixed(1).replace('.', lang === 'en' ? '.' : ',')} Mo`); }; recorder.start(1000);
 }
-export function stopFilm() { if (!film.on) return; film.on = false; if (recorder?.state === 'recording') recorder.stop(); recorder = null; emit('quality'); }
-export function tickFilm(sig) { if (!film.on) return; if (film.wait) { if (Math.floor(sig.beat / 4) !== film.bar && film.bar !== undefined) roll(); film.bar = Math.floor(sig.beat / 4); return; } film.bar = undefined; if (!recorder) return; film.time = (performance.now() - film.t0) / 1000; if (film.bars && sig.beat >= film.beat + film.bars * 4) stopFilm(); }
+export function stopFilm() { if (!film.on) return; film.on = false; if (recorder && recorder.state !== 'inactive') recorder.stop(); recorder = null; emit('quality'); }
+// paused with the music, the film waits too: neither the pause nor a gap in the sound is in it
+on('hold', ({ on: held, own }) => { if (!recorder) return; if (held && own && recorder.state === 'recording') { recorder.pause(); film.held = performance.now(); } else if (!held && film.held) { film.t0 += performance.now() - film.held; film.held = 0; recorder.resume(); } });
+export function tickFilm(sig) { if (!film.on || film.held) return; if (film.wait) { if (Math.floor(sig.beat / 4) !== film.bar && film.bar !== undefined) roll(); film.bar = Math.floor(sig.beat / 4); return; } film.bar = undefined; if (!recorder) return; film.time = (performance.now() - film.t0) / 1000; if (film.bars && sig.beat >= film.beat + film.bars * 4) stopFilm(); }
 
 // ---- a picture of now
 export async function picture(clear = false, short = 2160) {

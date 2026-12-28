@@ -39,7 +39,7 @@ function fitSize(now) {
   const A = aspect(), s = film.on ? film.size : quality.value !== 'auto' ? quality.value : Math.min(LEVELS[auto.level], Math.max(360, Math.round(shown()))), w = 2 * Math.round((A >= 1 ? s * A : s) / 2), h = 2 * Math.round((A >= 1 ? s : s / A) / 2), key = `${w}x${h}`;
   if (key === size && canvas.width === w && canvas.height === h) return; if (key !== asked) { asked = key; askedAt = now; }
   if (size && !film.on && now - askedAt < 220) return; // a window being resized: wait for it to stop
-  size = key; quality.now = s; canvas.width = w; canvas.height = h; view.size(w, h); auto.slow = auto.fast = 0;
+  size = key; fresh = true; quality.now = s; canvas.width = w; canvas.height = h; view.size(w, h); auto.slow = auto.fast = 0;
 }
 // once a second: smaller when the graphics card is late, larger when it has time to spare
 function judge(now, fps, whole) {
@@ -50,14 +50,16 @@ function judge(now, fps, whole) {
 }
 
 /* ---------- one picture ---------- */
-let last = 0, n = 0, told = false, since = performance.now(), count = 0, whole = true;
+let last = 0, n = 0, told = false, before = 0, frozen = null, fresh = false, since = performance.now(), count = 0, whole = true;
 function picture(now) {
-  const sig = ear.frame(); wires.begin(sig); engine.spectrum = ear.spectrum; engine.begin(sig, stagehand.hold); play(sig); n++;
+  // paused, the sounds pull no more: the picture stays as they left it, and is only drawn again when something in it is changed
+  const heard = ear.frame(), { hold } = stagehand, dt = Math.min(.1, (now - before) / 1000); before = now; if (!hold) frozen = null; else frozen ??= { ...heard, dt: 0, hits: [], lv: heard.lv.slice() };
+  const sig = frozen || heard; wires.begin(sig); if (!hold) engine.spectrum = ear.spectrum; else if (engine.spectrum === ear.spectrum) engine.spectrum = ear.spectrum.slice(); engine.begin(sig, hold); play(sig); n++;
   if (document.hidden && !stagehand.win) return; // nobody is watching: only go on listening
   const p = S.project, still = body.classList.contains('still');
   if (p) {
     fitSize(now); clock.begin(); if (!still) thumbs.run(now, document.querySelector('dialog[open]') ? 9 : 3);
-    engine.draw(view, p, scene(), { from: player.from, k: player.k, kind: p.passage.kind, black: stagehand.step(sig.dt), hold: stagehand.hold }); clock.end(); mirror(); tickFilm(sig);
+    engine.draw(view, p, scene(), { from: player.from, k: player.k, kind: p.passage.kind, black: stagehand.step(dt), hold, fresh }); fresh = hold && (S.tool !== 'move' || engine.stats.wait > 0); clock.end(); mirror(); tickFilm(heard);
     if (body.dataset.live === undefined) { panel.tick(); tickFollow(); tickSound(); tickStage(); }
   } else thumbs.run(now, 8);
   if (body.dataset.live === undefined) tickName(now);
@@ -78,7 +80,10 @@ document.addEventListener('visibilitychange', () => { whole = false; loop(++turn
 /* ---------- what happens around ---------- */
 on('project', () => { if (S.project.band) ear.setBand(...S.project.band); player.from = null; player.k = 1; });
 on('settled', () => panel.redraw());
-media.addEventListener('ready', () => S.project && box());
+media.addEventListener('ready', () => { fresh = true; if (S.project) box(); });
+for (const e of ['project', 'edit', 'value', 'select', 'tool', 'depth', 'settled']) on(e, () => { fresh = true; });
+on('scene', () => { fresh = true; if (stagehand.hold) { player.from = null; player.k = 1; } }); // paused: the other scene at once, no passage
+on('hold', ({ on: held }) => media.hold(held));
 media.addEventListener('full', () => toast('Le navigateur n’a plus de place pour cette image. Garde ton projet dans un fichier.', { time: 9000 }));
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => ear.wake(), { capture: true, passive: true });
 addEventListener('pointermove', (e) => { const r = frame.getBoundingClientRect(); if (r.width) wires.mouse = [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (r.bottom - e.clientY) / r.height))]; }, { passive: true });

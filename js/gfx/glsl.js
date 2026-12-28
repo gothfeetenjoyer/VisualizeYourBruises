@@ -58,13 +58,14 @@ export const DOWN = HEAD + 'uniform vec2 h; void main(){ o = texture(t, v) * .5 
 export const UP = HEAD + 'uniform vec2 h; void main(){ o = (texture(t, v + vec2(-h.x * 2., 0.)) + texture(t, v + vec2(h.x * 2., 0.)) + texture(t, v + vec2(0., h.y * 2.)) + texture(t, v - vec2(0., h.y * 2.)) + 2. * (texture(t, v + h) + texture(t, v - h) + texture(t, v + vec2(h.x, -h.y)) + texture(t, v - vec2(h.x, -h.y)))) / 12.; }';
 export const COPY = HEAD + 'void main(){ o = texture(t, v); }';
 
-// a layer's picture, placed: one draw a copy
+// a layer's picture, placed: one draw a copy. tiled: v counts tiles, and each shows the part `cell` of the picture; the slope is told apart, or a line would show between two tiles
 export const LAYER_V = `#version 300 es
 in vec2 p; out vec2 v; uniform vec4 m; uniform vec2 at; uniform float A; uniform vec4 crop;
 void main(){ vec2 c = vec2[4](vec2(0, 0), vec2(1, 0), vec2(0, 1), vec2(1, 1))[gl_VertexID]; v = mix(crop.xy, crop.zw, vec2(c.x, 1. - c.y)); vec2 q = c - .5; q = vec2(q.x * m.x + q.y * m.y, q.x * m.z + q.y * m.w) + at; gl_Position = vec4(q.x * 2. / A, q.y * 2., 0., 1.); }`;
 export const LAYER_F = HEAD.replace('in vec2 v;', 'in vec2 v;') + `
-uniform sampler2D mask; uniform float op, lum, con, sat, tin, soft; uniform vec3 ink; uniform float inked;
-void main(){ vec4 c = un(texture(t, v)); c.a *= texture(mask, v).r; vec3 a = mix(c.rgb, ink, inked); a = hue((a - .5) * con + .5 + lum, tin); a = mix(vec3(L(a)), a, sat); o = pm(a, c.a) * op; }`;
+uniform sampler2D mask; uniform float op, lum, con, sat, tin, soft; uniform vec3 ink; uniform float inked, tiled; uniform vec4 cell;
+vec4 pic(sampler2D s){ if (tiled < .5) return texture(s, v); vec2 k = cell.zw - cell.xy; return textureGrad(s, cell.xy + fract(v) * k, dFdx(v) * k, dFdy(v) * k); }
+void main(){ vec4 c = un(pic(t)); c.a *= pic(mask).r; vec3 a = mix(c.rgb, ink, inked); a = hue((a - .5) * con + .5 + lum, tin); a = mix(vec3(L(a)), a, sat); o = pm(a, c.a) * op; }`;
 
 // a line all around what is not transparent
 export const OUTLINE = HEAD + `

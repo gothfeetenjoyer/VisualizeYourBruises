@@ -2,7 +2,7 @@
 import { S, emit, on } from '../state.js';
 import { button, h, toast } from './dom.js';
 import { tr } from '../lang.js';
-import { canvas, wires } from '../core.js';
+import { canvas, ear, wires } from '../core.js';
 import { go } from '../player.js';
 import { corde } from './corde.js';
 import { place } from './stage.js';
@@ -11,7 +11,8 @@ import { thumbs } from '../core.js';
 
 export const stagehand = {
   hold: false, black: 0, dark: false, live: false, win: null,
-  freeze(v = !this.hold) { this.hold = v; setFrozen(v); bar(); },
+  // pause: the picture stays as it is, and what the page plays stops with it
+  freeze(v = !this.hold) { if (v === this.hold) return; const own = ear.hold(v); this.hold = v; setFrozen(v); bar(); emit('hold', { on: v, own }); },
   blackout(v = !this.dark) { this.dark = v; bar(); },
   // black comes and goes over a third of a second
   step(dt) { const to = this.dark ? 1 : 0; this.black += Math.sign(to - this.black) * Math.min(Math.abs(to - this.black), dt / .3); return this.black; },
@@ -21,7 +22,7 @@ const box = document.getElementById('live'); let much = null, idle = 0, lock = n
 function bar() {
   if (!stagehand.live) return; const strip = h('.row', null, S.project.scenes.map((s, i) => sceneCell(s, i, 224, 132, false)));
   const depth = much = corde({ def: { k: 'depth', n: 'intensité', min: 0, max: 1.5, d: 1, u: '%', c: 1 }, get: () => wires.depth, set: (v) => { wires.depth = v; } });
-  box.replaceChildren(strip, depth, h('.acts', null, button('noir', () => stagehand.blackout(), { cls: 'line' + (stagehand.dark ? ' on' : ''), hint: 'N' }), button('figer', () => stagehand.freeze(), { cls: 'line' + (stagehand.hold ? ' on' : ''), hint: 'espace' }), button('sortir (échap)', () => leave(), { cls: 'red' }))); thumbs.clear();
+  box.replaceChildren(strip, depth, h('.acts', null, button('noir', () => stagehand.blackout(), { cls: 'line' + (stagehand.dark ? ' on' : ''), hint: 'N' }), button('pause', () => stagehand.freeze(), { cls: 'line' + (stagehand.hold ? ' on' : ''), hint: 'espace' }), button('sortir (échap)', () => leave(), { cls: 'red' }))); thumbs.clear();
 }
 const wake = async () => { try { lock = await navigator.wakeLock?.request('screen'); } catch { /* refused */ } };
 // full: over the whole screen; else in its tab, to be shared from there

@@ -9,16 +9,20 @@ const canvasOf = (w, h) => Object.assign(document.createElement('canvas'), { wid
 export const CAN_READ = /^(image|video)\//;
 
 export class Media extends EventTarget {
-  constructor() { super(); this.all = new Map(); this.failed = new Set(); this.clock = 0; }
+  constructor() { super(); this.all = new Map(); this.failed = new Set(); this.held = null; this.lag = 0; globalThis.addEventListener?.('online', () => this.failed.clear()); }
 
   // what the engine asks for, picture after picture; null while it is loading
-  get(id) { const r = this.all.get(id); if (r) return r; if (!this.failed.has(id)) this.load(id).catch((e) => { this.failed.add(id); console.warn('image', id, e); }); return null; }
+  get(id) { const r = this.all.get(id); if (r) return r; if (!this.failed.has(id)) this.load(id).catch((e) => { this.failed.add(id); console.warn('image', id, e); if (e.message !== 'missing') setTimeout(() => this.failed.delete(id), 5000); }); return null; } // the network or the browser failed: tried again a little later
+
+  // paused: films and animated pictures stop, and go on from there
+  get time() { return (this.held ?? performance.now() / 1000) - this.lag; }
+  hold(on) { const t = performance.now() / 1000; if (on === (this.held !== null)) return; if (on) this.held = t; else { this.lag += t - this.held; this.held = null; } for (const r of this.all.values()) if (r.film) on ? r.source.pause() : r.source.play().catch(() => {}); }
   async load(id) {
     if (this.all.has(id)) return this.all.get(id); this.loading ??= new Map(); if (this.loading.has(id)) return this.loading.get(id);
     const job = (async () => {
       if (id === 'camera') return this.camera();
       let rec;
-      if (id.startsWith(BUILT_IN)) { const r = await fetch(new URL(`../img/${id.slice(3)}.webp`, import.meta.url)); if (!r.ok) throw new Error('missing'); rec = { id, name: id.slice(3), blob: await r.blob() }; }
+      if (id.startsWith(BUILT_IN)) { const r = await fetch(new URL(`../img/${id.slice(3)}.webp`, import.meta.url)); if (!r.ok) throw new Error(r.status === 404 ? 'missing' : 'network ' + r.status); rec = { id, name: id.slice(3), blob: await r.blob() }; }
       else rec = await store.get('media', id);
       if (!rec) throw new Error('missing'); return this.open(rec);
     })();
@@ -27,17 +31,17 @@ export class Media extends EventTarget {
   keepOpen(r) { this.failed.delete(r.id); this.all.set(r.id, r); this.dispatchEvent(new CustomEvent('ready', { detail: r.id })); return r; }
   async open(rec) {
     const { id, name, blob } = rec, base = { id, name, blob, stamp: 1, moving: false };
-    if (blob.type.startsWith('video/')) return this.keepOpen(await film(base));
-    if (/gif|webp|png/.test(blob.type) && 'ImageDecoder' in window) { const a = await animated(base).catch(() => null); if (a) return this.keepOpen(a); }
+    if (blob.type.startsWith('video/')) { const r = this.keepOpen(await film(base)); if (this.held !== null) r.source.pause(); return r; }
+    if (/gif|webp|png/.test(blob.type) && 'ImageDecoder' in window) { const a = await animated(base, () => this.time).catch(() => null); if (a) return this.keepOpen(a); }
     const src = await still(blob); return this.keepOpen(Object.assign(base, src, tone(src.source, src.w, src.h)));
   }
 
   // a new one, from a file or a canvas; it can be used at once, the browser keeps it meanwhile
   async add(file, name = file.name || 'image') {
     if (/heic|heif/i.test(file.type + name)) throw new Error('Ce navigateur ne lit pas les photos HEIC. Exporte-la en JPG, puis réessaie.');
-    let blob = file; if (!CAN_READ.test(blob.type)) { const t = { svg: 'image/svg+xml', gif: 'image/gif', webm: 'video/webm', mp4: 'video/mp4', mov: 'video/quicktime' }[/\.(\w+)$/.exec(name)?.[1]?.toLowerCase()]; if (!t) throw new Error(`« ${name} » n’est ni une image ni une vidéo.`); blob = new Blob([file], { type: t }); }
-    const rec = { id: uid(), name: name.replace(/\.[^.]+$/, '').slice(0, 60) || 'image', blob: new Blob([await blob.arrayBuffer()], { type: blob.type }), made: Date.now() };
-    const r = await this.open(rec).catch(() => { throw new Error(`Ce navigateur ne sait pas lire « ${name} ».`); }); await store.put('media', rec).catch(() => this.dispatchEvent(new CustomEvent('full'))); return r.id;
+    let blob = file; if (!CAN_READ.test(blob.type)) { const t = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', avif: 'image/avif', bmp: 'image/bmp', svg: 'image/svg+xml', gif: 'image/gif', webm: 'video/webm', mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime' }[/\.(\w+)$/.exec(name)?.[1]?.toLowerCase()]; if (!t) throw new Error(`« ${name} » n’est ni une image ni une vidéo.`); blob = new Blob([file], { type: t }); }
+    const rec = { id: uid(), name: name.replace(/\.[^.]+$/, '').slice(0, 60) || 'image', blob: new Blob([await blob.arrayBuffer().catch(() => { throw new Error(`« ${name} » ne se laisse pas lire. Copie-la d’abord sur cet ordinateur, puis réessaie.`); })], { type: blob.type }), made: Date.now() };
+    const r = await this.open(rec).catch(() => { throw new Error(`Ce navigateur ne sait pas lire « ${name} ».`); }); store.put('media', rec).catch(() => this.dispatchEvent(new CustomEvent('full'))); return r.id;
   }
   // a picture made here (drawing, mask): shown now, written when the browser has a moment
   made(canvas, name = 'dessin') {
@@ -69,14 +73,14 @@ async function film(base) {
   const v = document.createElement('video'), url = URL.createObjectURL(base.blob); Object.assign(v, { muted: true, loop: true, playsInline: true, src: url, preload: 'auto' });
   await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(new Error('video')); }); await v.play().catch(() => {});
   let n = 0; const tick = () => { n++; v.requestVideoFrameCallback?.(tick); }; v.requestVideoFrameCallback?.(tick);
-  const r = Object.assign(base, { source: v, w: v.videoWidth, h: v.videoHeight, moving: true, ...tone(v, v.videoWidth, v.videoHeight), stop() { v.pause(); v.removeAttribute('src'); URL.revokeObjectURL(url); } });
+  const r = Object.assign(base, { film: true, source: v, w: v.videoWidth, h: v.videoHeight, moving: true, ...tone(v, v.videoWidth, v.videoHeight), stop() { v.pause(); v.removeAttribute('src'); URL.revokeObjectURL(url); } });
   Object.defineProperty(r, 'stamp', { get: () => (v.requestVideoFrameCallback ? n : v.currentTime) }); return r;
 }
-async function animated(base) {
+async function animated(base, time) {
   const d = new ImageDecoder({ data: await base.blob.arrayBuffer(), type: base.blob.type }); await d.tracks.ready; const t = d.tracks.selectedTrack; if (!t || !t.animated || t.frameCount < 2) { d.close(); return null; }
   const n = Math.min(240, t.frameCount), frames = [], ends = []; let k = 1, at = 0, w = 0, h = 0;
   for (let i = 0; i < n; i++) { const { image } = await d.decode({ frameIndex: i }); if (!i) { w = image.displayWidth; h = image.displayHeight; k = Math.min(1, Math.sqrt(120e6 / (w * h * 4 * n))); w = Math.round(w * k); h = Math.round(h * k); } frames.push(await createImageBitmap(image, k < 1 ? { resizeWidth: w, resizeHeight: h } : {})); at += Math.max(.02, (image.duration || 1e5) / 1e6); ends.push(at); image.close(); }
-  d.close(); let i = 0; const now = () => { const x = (performance.now() / 1000) % at; if (i && x < ends[i - 1]) i = 0; while (i < n - 1 && x > ends[i]) i++; return i; };
+  d.close(); let i = 0; const now = () => { const x = time() % at; if (i && x < ends[i - 1]) i = 0; while (i < n - 1 && x > ends[i]) i++; return i; };
   const r = Object.assign(base, { w, h, moving: true, ...tone(frames[0], w, h), stop() { frames.forEach((f) => f.close()); } }); Object.defineProperty(r, 'stamp', { get: now }); Object.defineProperty(r, 'source', { get: () => frames[i] }); return r;
 }
 // how bright it is, and whether one sees through it
