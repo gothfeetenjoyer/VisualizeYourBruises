@@ -26,7 +26,8 @@ Tout est en français et en anglais (en haut à droite). Pour partager la versio
 - **Ranger à la souris** : les calques, les effets et les scènes se glissent pour changer d'ordre. Un effet se glisse aussi sur un autre calque (avec Ctrl : une copie), et un son se glisse sur le réglage ou l'effet qui doit le suivre.
 - **Garder tes looks** : une chaîne d'effets réglée à ton goût devient un preset à toi. Un calque entier se garde aussi, avec ses effets, pour tes autres projets.
 - **Changer de scène** : à la main avec les touches 1 à 9, toutes seules (de 4 à 64 mesures), ou au drop. Quatre passages : fondu, grain, fumée, fondre.
-- **Montrer et exporter** : plein écran, fenêtre à part, film avec le son, image en 4K, projet dans un fichier.
+- **Montrer et exporter** : plein écran, fenêtre à part, image en 4K, projet dans un fichier.
+- **Télécharger une vidéo** : « exporter », choisis un morceau (un MP3, un WAV, ou le son d'une vidéo), puis « tout le son ». La page fabrique le MP4 du début à la fin, image par image, sans que tu aies à l'écouter. Pour un set joué en direct : 4, 16 ou 32 mesures, ou jusqu'à ce que tu arrêtes.
 - **Partager un projet** : « partager » en haut. Le projet entier tient dans un lien, qui s'ouvre dans l'atelier, sans compte ; rien n'est gardé ailleurs. S'il y a tes images dedans, il part dans un fichier, à ouvrir dans l'atelier.
 
 ## Choisir le son
@@ -195,7 +196,7 @@ Dix-sept minutes de trap, rap, drill, phonk, pop, rock, reggaeton, drum and bass
 | N | noir |
 | espace | pause : l'image, et la musique si c'est la page qui la joue |
 | T | taper le tempo |
-| R | filmer, arrêter |
+| R | enregistrer une vidéo, arrêter |
 | C, E | ajouter un calque, un effet |
 | tab | cacher tout sauf l'image |
 

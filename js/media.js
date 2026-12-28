@@ -9,13 +9,13 @@ const canvasOf = (w, h) => Object.assign(document.createElement('canvas'), { wid
 export const CAN_READ = /^(image|video)\//;
 
 export class Media extends EventTarget {
-  constructor() { super(); this.all = new Map(); this.failed = new Set(); this.held = null; this.lag = 0; globalThis.addEventListener?.('online', () => this.failed.clear()); }
+  constructor() { super(); this.all = new Map(); this.failed = new Set(); this.held = null; this.lag = 0; this.at = null; /* the time in a film being made */ globalThis.addEventListener?.('online', () => this.failed.clear()); }
 
   // what the engine asks for, picture after picture; null while it is loading
   get(id) { const r = this.all.get(id); if (r) return r; if (!this.failed.has(id)) this.load(id).catch((e) => { this.failed.add(id); console.warn('image', id, e); if (e.message !== 'missing') setTimeout(() => this.failed.delete(id), 5000); }); return null; } // the network or the browser failed: tried again a little later
 
   // paused: films and animated pictures stop, and go on from there
-  get time() { return (this.held ?? performance.now() / 1000) - this.lag; }
+  get time() { return this.at ?? (this.held ?? performance.now() / 1000) - this.lag; }
   hold(on) { const t = performance.now() / 1000; if (on === (this.held !== null)) return; if (on) this.held = t; else { this.lag += t - this.held; this.held = null; } for (const r of this.all.values()) if (r.film) on ? r.source.pause() : r.source.play().catch(() => {}); }
   async load(id) {
     if (this.all.has(id)) return this.all.get(id); this.loading ??= new Map(); if (this.loading.has(id)) return this.loading.get(id);

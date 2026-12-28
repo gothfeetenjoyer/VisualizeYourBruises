@@ -80,6 +80,10 @@ other sites of the account). `main` is the site (GitHub Pages, from the branch).
   gets its default there by itself; renaming or removing one needs a new `VERSION` and a passage from the old.
 - `js/state.js`: `edit(fn)` is the only way to change a project (undo, saving, redrawing hang on it). `js/ui/*`: one file a part of the
   page; `dom.js`'s `h()` makes elements. `live.js`: on stage and the window apart. `export.js`: film, picture, project file.
+  A video of a whole piece (`making.js`, asked for by the person) is made without playing it: `js/audio/score.js` has the ear listen to all of it first (a kick is on
+  the image where it starts), then each image is drawn and given to the browser's encoder, and `js/mp4.js` writes the file (and reads the player's own films, whose
+  pictures `js/gfx/frames.js` takes one by one). `turn()` and `advance()` in `player.js` are shared by the page and the video: scenes change alike in both. Live
+  sounds are recorded as they play (`filmNow`), for some bars or until stopped, with `#rec` always in sight. The word is « enregistrer » or « télécharger », never « filmer ».
   `drag.js`: whatever is taken with the hand (`takes(el, start)`), used by the layers, the effects, the scenes and the sounds. `files.js`: files
   chosen or dropped; `replaceWith()` changes the picture of a layer and keeps the rest (`replaced()` in `model.js` says what stays).
   `follow.js`: what each effect and layer reacts to, said on its row and changed in one gesture. `logo.js`: the name, worn letters on a
@@ -120,7 +124,7 @@ Under it, two tables made the same way: « Avec le MIDI seul » (`oreille/midi/p
 ## Before pushing
 
 ```
-node --test 'tests/*.test.mjs'     # 40 s: the two ears, MIDI, the English words, the home page, the presets, the project files
+node --test 'tests/*.test.mjs'     # 40 s: the two ears, MIDI, the English words, the home page, the presets, the project files, the video
 node tests/shaders.mjs             # 20 s: every effect, motif, blend, preset is drawn and changes the picture
 node tests/site.mjs [names]        # 3 min: the page used as a person would, in Chromium; with a MIDI made of nothing (fake-midi.js, fake-fm1.js, fm1.json)
 ```

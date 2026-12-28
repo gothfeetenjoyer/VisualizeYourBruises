@@ -16,7 +16,8 @@ The home page shows what it does and lets you try it. The workshop has its own a
 - **A look in one click**: 43 presets, shown on your own picture before you choose. Stack as many as you like: an effect that is in two of them is there only once. Then 43 single effects, 13 motifs without any picture, 11 blends.
 - **Everything follows the sound**: kick, bass, acid, hats, clap, voices, drop, or a band you draw. Each effect says which sound it follows; touch that name to pick another.
 - **Scenes**: by hand with the keys 1 to 9, by themselves every few bars, or on the drop.
-- **On stage and out**: full screen, a separate window for a projector, a film with the sound, a picture in 4K, a project in a file.
+- **On stage and out**: full screen, a separate window for a projector, a picture in 4K, a project in a file.
+- **Download a video**: choose a track, and the page makes the MP4 of all of it, image by image, without playing it. For a live set: a number of bars, or until you stop it.
 - **Share a project**: the whole project fits in a link that opens in the workshop, without an account; nothing is kept anywhere else. With your own pictures in it, it goes as a file.
 
 ## Choosing the sound

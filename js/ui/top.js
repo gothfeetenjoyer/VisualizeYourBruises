@@ -26,7 +26,7 @@ const name = h('span'), project = h('button.project', { type: 'button', 'aria-ha
   { text: 'ouvrir un fichier', do: async () => { const [f] = await pickFiles('.vyb'); if (f) arrive.open(f); } }, '-',
   { text: 'signaler un problème', hint: 'sur GitHub', do: () => window.open(trouble(), '_blank', 'noopener') },
 ]) }, name, icon('down', 14));
-const back = iconButton('undo', 'Annuler (Ctrl Z)', () => undo()), again = iconButton('redo', 'Refaire (Ctrl maj Z)', () => redo()), rec = iconButton('rec', 'Filmer', () => filmNow(), { solid: true, cls: 'rec tel' });
+const back = iconButton('undo', 'Annuler (Ctrl Z)', () => undo()), again = iconButton('redo', 'Refaire (Ctrl maj Z)', () => redo()), rec = iconButton('rec', 'Enregistrer une vidéo', () => filmNow(), { solid: true, cls: 'rec tel' });
 // the name leads one step back: from a project to the projects, from there to the first page of the site
 const logo = h('a.logo', { href: FRONT, onclick: (e) => { if (e.ctrlKey || e.metaKey || !S.project) return; e.preventDefault(); goHome(); } }, drawn({ size: 25, grains: 20 })), leads = () => { logo.title = tr(S.project ? 'Tous les projets' : 'La page d’accueil'); }; on('project', leads); on('home', leads); leads();
 const outside = (href, text) => h('a.b.soft.outside', { href, ...(href.startsWith('http') ? { target: '_blank', rel: 'noopener' } : {}) }, text);

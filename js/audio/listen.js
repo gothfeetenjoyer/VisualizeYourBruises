@@ -178,7 +178,7 @@ export class Listener extends EventTarget {
   }
   async open_file(file) {
     const el = new Audio(URL.createObjectURL(file)); el.loop = true; await el.play();
-    this.plug(this.ac.createMediaElementSource(el), 'file', file.name.replace(/\.[^.]+$/, ''), () => { el.pause(); URL.revokeObjectURL(el.src); }); this.player = el;
+    this.plug(this.ac.createMediaElementSource(el), 'file', file.name.replace(/\.[^.]+$/, ''), () => { el.pause(); URL.revokeObjectURL(el.src); }); this.player = el; this.file = file;
   }
   async open_demo() {
     const d = this.loop.demo(this.ac.sampleRate), b = this.ac.createBuffer(1, d.length, this.ac.sampleRate); b.copyToChannel(d, 0);

@@ -52,6 +52,7 @@ function judge(now, fps, whole) {
 /* ---------- one picture ---------- */
 let last = 0, n = 0, told = false, before = 0, frozen = null, fresh = false, since = performance.now(), count = 0, whole = true;
 function picture(now) {
+  if (film.making) return; // the engine is at work on a film (making.js)
   // paused, the sounds pull no more: the picture stays as they left it, and is only drawn again when something in it is changed
   const heard = ear.frame(), { hold } = stagehand, dt = Math.min(.1, (now - before) / 1000); before = now; if (!hold) frozen = null; else frozen ??= { ...heard, dt: 0, hits: [], lv: heard.lv.slice() };
   const sig = frozen || heard; wires.begin(sig); if (!hold) engine.spectrum = ear.spectrum; else if (engine.spectrum === ear.spectrum) engine.spectrum = ear.spectrum.slice(); engine.begin(sig, hold); play(sig); n++;

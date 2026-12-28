@@ -21,7 +21,7 @@ ear.setMode(keptMode()); // before anything here says the name of a sound
 const box = document.getElementById('sound'), ROWS = ['kick', 'bass', 'acid', 'air', 'clap', 'voice'];
 const meter = h('span.meter', { 'aria-hidden': 'true' }, Array.from({ length: 10 }, () => h('i'))), label = h('span.src'), time = h('span.time'), bpm = h('span.bpm'), tap = button('taper', () => ear.tapNow(), { hint: 'Tape en rythme pour donner le tempo' }), free = button('auto', () => ear.untap(), { hint: 'Revenir au tempo entendu' });
 const source = h('button.line.source', { type: 'button', 'aria-haspopup': 'menu', onclick: () => (source.getAttribute('aria-expanded') === 'true' ? closeMenu() : openSources(source)) }, icon('usb'), label, meter, icon('down', 14));
-const freeze = iconButton('pause', 'Pause (espace)', () => stagehand.freeze()), rec = iconButton('rec', 'Filmer', () => filmNow(), { solid: true, cls: 'rec' });
+const freeze = iconButton('pause', 'Pause (espace)', () => stagehand.freeze()), rec = iconButton('rec', 'Enregistrer une vidéo', () => filmNow(), { solid: true, cls: 'rec' });
 const trails = h('canvas.trails', { width: 816, height: 252, role: 'img', 'aria-label': 'Ce que la page entend : kick, basse, acide, charleys, clap et voix' });
 const names = h('.names', null, ROWS.map((k) => h('button', { type: 'button', 'data-k': k, 'aria-haspopup': 'menu', title: `Glisse-le sur un réglage ou un effet : il suivra ${SRC[k].say}. Un clic règle comment la page l’entend.`, onclick: (e) => openSens(k, e.currentTarget) }, SRC[k].name)));
 for (const b of names.children) takes(b, () => soundInHand(b.dataset.k));
@@ -30,7 +30,7 @@ const scenes = h('.scenes');
 box.append(h('.transport', null, freeze, rec, time, source, bpm, h('span.unit', null, 'BPM'), tap, free, h('span.gap'), mode), h('.lower', null, h('.heard', null, names, trails), scenes));
 
 export async function open(src, arg) {
-  const ok = await ear.open(src, arg); if (ok) stagehand.freeze(false); // a sound just chosen is heard, and seen if (ok && src === 'midi') setTimeout(() => { if (ear.src === 'midi' && ear.midiSays) toast(ear.midiSays, { time: 9000 }); }, 1800);
+  const ok = await ear.open(src, arg); if (ok) stagehand.freeze(false); /* a sound just chosen is heard, and seen */ if (ok && src === 'midi') setTimeout(() => { if (ear.src === 'midi' && ear.midiSays) toast(ear.midiSays, { time: 9000 }); }, 1800);
   if (!ok && ear.error) toast(ear.error, { time: 9000 }); else if (ok && src === 'usb' && !ear.isFm1) toast(`J’écoute « ${ear.label} ». Si ce n’est pas le FM-1, choisis-le dans le menu du son.`, { time: 7000 }); return ok; }
 const ICONS = { usb: 'usb', mic: 'mic', midi: 'keys', tab: 'tab', file: 'folder', demo: 'play', mime: 'eye' };
 const listens = () => ear.src === 'usb' || ear.src === 'mic';
@@ -38,7 +38,7 @@ export function openSources(anchor) {
   const now = ear.src, item = (k, act = () => open(k)) => ({ text: SOURCES[k].name, hint: SOURCES[k].help, icon: ICONS[k], on: now === k, do: act });
   const devices = listens() && ear.devices.length > 1 ? ['-', { title: 'l’entrée écoutée' }, ...ear.devices.map((d) => ({ text: asIs(d.label.replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)/i, '') || tr('entrée audio')), on: d.deviceId === ear.device, do: () => open(now, d.deviceId) }))] : [];
   const loud = now === 'file' || now === 'demo' ? ['-', { el: h('.pad', null, corde({ def: { k: 'v', n: 'volume', min: 0, max: 1, d: .8, u: '%', c: 2 }, get: () => ear.volume ?? .8, set: (v) => ear.setVolume(v) })) }] : listens() || now === 'tab' ? ['-', { el: h('.pad', { title: 'Utile si le public n’écoute que l’onglet partagé. Sinon tu l’entendrais deux fois.' }, toggle('faire sortir le son par cette page', ear.monitor, (v) => ear.setMonitor(v)), ear.late !== null && h('p.note.late', null, `retard de l’écoute : ${Math.round(ear.late * 1000)} ms`, ear.late > LATE && '. C’est beaucoup : débranche et rebranche le câble, ou ferme les programmes lourds.')) }] : [];
-  menu(anchor, [{ title: 'un seul son à la fois : choisir l’un ferme l’autre' }, item('usb'), item('mic'), item('midi'), item('tab'), item('file', async () => { const [f] = await pickFiles('audio/*'); if (f) open('file', f); }), item('demo'), item('mime'), ...devices, ...loud, '-', { text: now === 'midi' ? 'régler le MIDI' : 'contrôleur MIDI', hint: now === 'midi' ? 'les notes, les boutons' : 'des boutons pour les scènes', icon: 'knobs', do: openMidi }], { width: 328 });
+  menu(anchor, [{ title: 'un seul son à la fois : choisir l’un ferme l’autre' }, item('usb'), item('mic'), item('midi'), item('tab'), item('file', async () => { const [f] = await pickFiles('audio/*,video/*'); if (f) open('file', f); }), item('demo'), item('mime'), ...devices, ...loud, '-', { text: now === 'midi' ? 'régler le MIDI' : 'contrôleur MIDI', hint: now === 'midi' ? 'les notes, les boutons' : 'des boutons pour les scènes', icon: 'knobs', do: openMidi }], { width: 328 });
 }
 
 // the way of listening: hardtek, or trap and songs
